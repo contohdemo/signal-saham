@@ -1,0 +1,109 @@
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: #080D0B;
+  color: #ECFDF5;
+  background-image: radial-gradient(
+    ellipse 90% 45% at 15% 0%,
+    rgba(0, 214, 126, 0.14) 0%,
+    rgba(8, 13, 11, 0) 70%
+  );
+  background-attachment: fixed;
+}
+
+/* Sembunyikan scrollbar horizontal pada filter & tab navigasi */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Scrollbar tipis untuk daftar user & modal */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080D0B;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1F302A;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #00D67E;
+}
+
+/* Hilangkan panah bawaan input angka */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* Animasi masuk kartu & modal */
+@keyframes fadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-card {
+  animation: fadeSlide 0.22s ease-out;
+}
+
+/* Efek cahaya khas STAR GROUP */
+.mint-glow {
+  box-shadow: 0 0 22px rgba(0, 214, 126, 0.22);
+}
+
+.mint-dot-glow {
+  box-shadow: 0 0 10px #00D67E;
+}
+
+/* Interaksi klik pada grafik kartu sinyal untuk buka modal garis Entry / TP / SL */
+.chart-clickable {
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.chart-clickable:hover {
+  border-color: rgba(0, 214, 126, 0.55);
+  box-shadow: 0 0 16px rgba(0, 214, 126, 0.14);
+}
+
+.chart-clickable:active {
+  transform: scale(0.99);
+}
+
+/* Dukungan safe-area layar HP poni / iPhone PWA */
+nav.fixed.bottom-0 {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Sembunyikan tombol install jika aplikasi sudah dibuka dalam mode PWA standalone */
+@media all and (display-mode: standalone),
+  (display-mode: fullscreen),
+  (display-mode: minimal-ui) {
+  .pwa-install-only {
+    display: none !important;
+  }
+}
