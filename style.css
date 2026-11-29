@@ -1,49 +1,134 @@
-html {
-  scroll-behavior: smooth;
+/* =========================================================
+   call you — STAR GROUP | Institutional Equity Terminal CSS
+   ========================================================= */
+
+:root {
+  --bg-canvas: #080d0b;
+  --bg-surface: #101815;
+  --bg-elevated: #16221e;
+  --border-stroke: #1f302a;
+  --mint-primary: #00d67e;
+  --mint-hover: #00e889;
+  --mint-dark: #05140e;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+}
+
+* {
+  box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  scroll-behavior: smooth;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
 body {
-  background-color: #080D0B;
-  color: #ECFDF5;
-  background-image: radial-gradient(
-    ellipse 90% 45% at 15% 0%,
-    rgba(0, 214, 126, 0.14) 0%,
-    rgba(8, 13, 11, 0) 70%
-  );
-  background-attachment: fixed;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  min-height: 100dvh;
 }
 
-/* Sembunyikan scrollbar horizontal pada filter & tab navigasi */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-/* Scrollbar tipis untuk daftar user & modal */
+/* Custom Dark Scrollbar (Desktop) */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #080D0B;
+  background: var(--bg-canvas);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1F302A;
+  background: var(--border-stroke);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #00D67E;
+  background: #2c443b;
 }
 
-/* Hilangkan panah bawaan input angka */
+/* Hide Scrollbar Utility (Horizontal Pills, Tabs & Ticker Strip) */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Sweet Green Glow Effects */
+.mint-glow {
+  box-shadow: 0 0 22px rgba(0, 214, 126, 0.28), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.mint-glow:hover {
+  box-shadow: 0 0 28px rgba(0, 232, 137, 0.42), 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+.mint-border-glow {
+  border-color: rgba(0, 214, 126, 0.45);
+  box-shadow: 0 0 20px rgba(0, 214, 126, 0.12);
+}
+
+/* Smooth Card & Modal Entrance Animation */
+@keyframes cardFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-card {
+  animation: cardFadeIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Interactive Signal & Radar Cards */
+.signal-card {
+  transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.signal-card:hover {
+  border-color: #2c463d;
+  box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.55);
+}
+
+/* Mini Sparkline Clickable Area */
+.sparkline-trigger {
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.sparkline-trigger:hover {
+  border-color: rgba(0, 214, 126, 0.55);
+  background-color: #13201b;
+}
+
+.sparkline-trigger:active {
+  transform: scale(0.985);
+}
+
+/* Navigation & Filter Pill Transitions */
+.nav-tab,
+.price-preset-btn,
+.bnav-item {
+  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.bnav-item:active {
+  transform: scale(0.93);
+}
+
+/* Remove Default Spin Arrows on Number Inputs */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
@@ -54,56 +139,35 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
-/* Animasi masuk kartu & modal */
-@keyframes fadeSlide {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* Custom Select Dropdown Arrow */
+select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 0.95rem 0.95rem;
+  padding-right: 2rem !important;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
 }
 
-.animate-card {
-  animation: fadeSlide 0.22s ease-out;
-}
-
-/* Efek cahaya khas STAR GROUP */
-.mint-glow {
-  box-shadow: 0 0 22px rgba(0, 214, 126, 0.22);
-}
-
-.mint-dot-glow {
-  box-shadow: 0 0 10px #00D67E;
-}
-
-/* Interaksi klik pada grafik kartu sinyal untuk buka modal garis Entry / TP / SL */
-.chart-clickable {
-  cursor: pointer;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
-}
-
-.chart-clickable:hover {
-  border-color: rgba(0, 214, 126, 0.55);
-  box-shadow: 0 0 16px rgba(0, 214, 126, 0.14);
-}
-
-.chart-clickable:active {
-  transform: scale(0.99);
-}
-
-/* Dukungan safe-area layar HP poni / iPhone PWA */
-nav.fixed.bottom-0 {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-/* Sembunyikan tombol install jika aplikasi sudah dibuka dalam mode PWA standalone */
-@media all and (display-mode: standalone),
-  (display-mode: fullscreen),
-  (display-mode: minimal-ui) {
+/* Automatically Hide PWA Install Prompts When Opened as Installed App */
+@media all and (display-mode: standalone) {
   .pwa-install-only {
     display: none !important;
+  }
+}
+
+/* Lightweight Charts Modal Container */
+#tv-lightweight-container {
+  position: relative;
+  width: 100%;
+  min-height: 256px;
+}
+
+/* Safe Area Padding for iOS Bottom Bar */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  nav.md\:hidden {
+    padding-bottom: env(safe-area-inset-bottom);
   }
 }
