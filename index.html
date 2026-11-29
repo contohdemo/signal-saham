@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0D1117" />
+  <meta name="theme-color" content="#080D0B" />
   <title>call you — STAR GROUP</title>
 
   <!-- PWA Manifest, Favicon & Mobile Web App Meta -->
@@ -17,21 +17,23 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
+            brand: ['"Playfair Display"', 'Georgia', 'serif'],
             sans: ['"Plus Jakarta Sans"', 'sans-serif'],
             mono: ['"JetBrains Mono"', 'monospace'],
           },
           colors: {
-            canvas: '#0D1117',
-            surface: '#161B22',
-            elevated: '#1C2128',
-            stroke: '#30363D',
+            canvas: '#080D0B',
+            surface: '#101815',
+            elevated: '#16221E',
+            stroke: '#1F302A',
+            mint: '#00D67E',
           }
         }
       }
@@ -43,7 +45,12 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <style>
     html { scroll-behavior: smooth; }
-    body { background-color: #0D1117; color: #E6EDF3; }
+    body {
+      background-color: #080D0B;
+      color: #ECFDF5;
+      background-image: radial-gradient(ellipse 90% 45% at 15% 0%, rgba(0, 214, 126, 0.14) 0%, rgba(8, 13, 11, 0) 70%);
+      background-attachment: fixed;
+    }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     @keyframes fadeSlide {
@@ -51,6 +58,8 @@
       to { opacity: 1; transform: translateY(0); }
     }
     .animate-card { animation: fadeSlide 0.22s ease-out; }
+    .mint-glow { box-shadow: 0 0 22px rgba(0, 214, 126, 0.22); }
+    .mint-dot-glow { box-shadow: 0 0 10px #00D67E; }
 
     @media all and (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
       .pwa-install-only {
@@ -59,55 +68,61 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-sky-500/25 selection:text-white">
+<body class="min-h-screen flex flex-col antialiased selection:bg-[#00D67E]/30 selection:text-white font-sans">
 
   <!-- Toast Notification -->
   <div id="toast-box" class="fixed bottom-20 md:bottom-6 right-4 left-4 sm:left-auto sm:w-80 z-50 pointer-events-none space-y-2"></div>
 
   <!-- SCREEN 0: INITIAL BOOT LOADER -->
   <section id="boot-loader" class="min-h-screen flex flex-col items-center justify-center p-4 gap-4">
-    <div class="h-16 w-16 rounded-2xl bg-surface border border-stroke overflow-hidden flex items-center justify-center shadow-lg animate-pulse">
+    <div class="h-16 w-16 rounded-2xl bg-[#0D2B20] border border-[#1D4E3B] overflow-hidden flex items-center justify-center shadow-lg animate-pulse">
       <img src="./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpeg"
            onerror="if(!this.dataset.alt){this.dataset.alt='1';this.src='./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpg';}else{this.style.display='none';}"
            alt="call you — STAR GROUP"
            class="h-full w-full object-cover" />
     </div>
     <div class="text-center space-y-1">
-      <p class="text-base font-extrabold text-white tracking-tight">call you</p>
-      <p class="text-xs text-slate-400">STAR GROUP — Memverifikasi sesi terminal...</p>
+      <div class="inline-flex items-center gap-2 justify-center">
+        <span class="font-brand text-2xl font-bold text-white tracking-tight">call you</span>
+        <span class="text-[9px] leading-[1.1] tracking-[0.18em] text-slate-400 uppercase font-semibold text-left">STAR<br/>GROUP</span>
+      </div>
+      <p class="text-xs text-slate-400">Memverifikasi sesi terminal...</p>
     </div>
   </section>
 
   <!-- SCREEN 1: GOOGLE AUTH GATE -->
   <section id="auth-gate" class="hidden min-h-screen flex items-center justify-center p-4">
-    <div class="bg-surface border border-stroke rounded-2xl max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl animate-card">
-      <div class="flex items-center gap-3.5">
-        <div class="h-12 w-12 shrink-0 rounded-xl bg-elevated border border-stroke overflow-hidden flex items-center justify-center">
-          <img src="./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpeg"
-               onerror="if(!this.dataset.alt){this.dataset.alt='1';this.src='./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpg';}else{this.style.display='none';}"
-               alt="call you — STAR GROUP"
-               class="h-full w-full object-cover" />
+    <div class="bg-surface border border-stroke rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl animate-card">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="h-12 w-12 shrink-0 rounded-2xl bg-[#0D2B20] border border-[#1D4E3B] overflow-hidden flex items-center justify-center">
+            <img src="./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpeg"
+                 onerror="if(!this.dataset.alt){this.dataset.alt='1';this.src='./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpg';}else{this.style.display='none';}"
+                 alt="call you — STAR GROUP"
+                 class="h-full w-full object-cover" />
+          </div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="font-brand text-2xl font-bold text-white tracking-tight">call you</h1>
+            <span class="text-[9px] leading-[1.15] tracking-[0.18em] text-slate-400 uppercase font-semibold border-l border-stroke pl-2.5">STAR<br/>GROUP</span>
+          </div>
         </div>
-        <div>
-          <h1 class="text-lg font-extrabold text-white tracking-tight">call you</h1>
-          <p class="text-xs text-slate-400 font-semibold">STAR GROUP • Terminal Ekuitas</p>
-        </div>
+        <span class="px-2.5 py-1 rounded-full bg-[#0D2B20] border border-[#1B4B39] text-[10px] font-mono font-bold text-[#00D67E]">EQUITY</span>
       </div>
 
       <div id="auth-state-login" class="space-y-4">
-        <div class="bg-canvas border border-stroke rounded-xl p-4 space-y-1.5">
+        <div class="bg-canvas border border-stroke rounded-2xl p-4 space-y-1.5">
           <p class="text-xs font-bold text-white">Akses Terminal Terbatas</p>
           <p class="text-xs text-slate-400 leading-relaxed">
             Aliran dana institusional, sinyal eksekusi pagi, radar scalping intraday, kurasi investasi +50%, riwayat TP/SL, dan pemantauan makro global memerlukan verifikasi akun Google atas izin administrator STAR GROUP.
           </p>
         </div>
 
-        <button onclick="loginDenganGoogle()" id="btn-google-login" class="w-full flex items-center justify-center gap-3 bg-[#E6EDF3] hover:bg-white text-[#0D1117] font-bold text-xs sm:text-sm py-3.5 px-4 rounded-xl transition active:scale-95">
-          <svg class="w-4 h-4" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
-            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+        <button onclick="loginDenganGoogle()" id="btn-google-login" class="w-full flex items-center justify-center gap-3 bg-[#00D67E] hover:bg-[#00E889] text-[#05140E] font-extrabold text-xs sm:text-sm py-3.5 px-4 rounded-2xl transition active:scale-95 mint-glow">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+            <path fill="#05140E" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+            <path fill="#05140E" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#05140E" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+            <path fill="#05140E" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
           </svg>
           Masuk dengan Akun Google
         </button>
@@ -115,7 +130,7 @@
 
       <!-- Pending Approval Screen for Non-Admin Users -->
       <div id="auth-state-pending" class="hidden space-y-4">
-        <div class="bg-canvas border border-amber-500/40 rounded-xl p-4 space-y-2">
+        <div class="bg-canvas border border-amber-500/40 rounded-2xl p-4 space-y-2">
           <div class="flex items-center gap-2">
             <span class="h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse"></span>
             <span class="text-xs font-bold text-amber-400">Menunggu Persetujuan Administrator</span>
@@ -124,13 +139,13 @@
             Akun <strong id="pending-user-email" class="text-white font-mono"></strong> sedang dalam antrean izin akses STAR GROUP. Terminal akan terbuka otomatis setelah disetujui.
           </p>
         </div>
-        <button onclick="logoutGoogle()" class="w-full bg-elevated hover:bg-stroke border border-stroke text-slate-300 text-xs font-bold py-2.5 rounded-xl transition">
+        <button onclick="logoutGoogle()" class="w-full bg-elevated hover:bg-stroke border border-stroke text-slate-300 text-xs font-bold py-2.5 rounded-2xl transition">
           Keluar / Ganti Akun Google
         </button>
       </div>
 
       <!-- PWA Install Box -->
-      <div class="pwa-install-only bg-canvas border border-stroke rounded-xl p-3.5 space-y-2">
+      <div class="pwa-install-only bg-canvas border border-stroke rounded-2xl p-3.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <span class="text-[11px] font-bold text-white block">Pasang Aplikasi Web (PWA)</span>
@@ -138,7 +153,7 @@
               Masih tahap pengembangan (belum rilis di Play Store & App Store).
             </span>
           </div>
-          <button type="button" onclick="triggerInstallPWA()" class="shrink-0 bg-elevated hover:bg-stroke border border-stroke text-slate-200 text-[11px] font-bold px-3 py-2 rounded-lg transition active:scale-95">
+          <button type="button" onclick="triggerInstallPWA()" class="shrink-0 bg-elevated hover:bg-stroke border border-stroke text-[#00D67E] text-[11px] font-bold px-3.5 py-2 rounded-full transition active:scale-95">
             Download
           </button>
         </div>
@@ -151,77 +166,84 @@
   </section>
 
   <!-- SCREEN 2: MAIN INSTITUTIONAL TERMINAL (HIDDEN UNTIL APPROVED) -->
-  <div id="main-app" class="hidden min-h-screen flex-col pb-20 md:pb-0">
+  <div id="main-app" class="hidden min-h-screen flex-col pb-24 md:pb-0">
 
-    <!-- Top Header -->
-    <header class="sticky top-0 z-40 bg-canvas/95 backdrop-blur-md border-b border-stroke">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-2 sm:gap-3">
-        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <div class="h-10 w-10 shrink-0 rounded-xl bg-surface border border-stroke overflow-hidden flex items-center justify-center">
+    <!-- Top Header (Emerald Glow + Serif Brand + STAR GROUP + Bell Alert) -->
+    <header class="sticky top-0 z-40 bg-canvas/90 backdrop-blur-md border-b border-stroke relative overflow-hidden">
+      <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_120%_at_12%_0%,rgba(0,214,126,0.22),transparent_70%)]"></div>
+
+      <div class="relative max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-2 sm:gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="h-10 w-10 shrink-0 rounded-xl bg-[#0D2B20] border border-[#1E503D] overflow-hidden flex items-center justify-center shadow-md">
             <img src="./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpeg"
                  onerror="if(!this.dataset.alt){this.dataset.alt='1';this.src='./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpg';}else{this.style.display='none';}"
                  alt="call you — STAR GROUP"
                  class="h-full w-full object-cover" />
           </div>
-          <div class="min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">call you</h1>
-              <span id="role-badge" class="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-elevated text-slate-300 border border-stroke">
-                LIVE
-              </span>
+          <div class="flex items-center gap-2.5 min-w-0">
+            <h1 class="font-brand text-2xl sm:text-[26px] font-bold tracking-tight text-white leading-none truncate">call you</h1>
+            <div class="flex flex-col justify-center border-l border-stroke pl-2.5">
+              <span class="text-[9px] leading-[1.1] tracking-[0.18em] text-slate-300 uppercase font-bold">STAR<br/>GROUP</span>
             </div>
-            <p class="text-[11px] text-slate-400 font-medium mt-0.5 truncate">
-              STAR GROUP <span class="text-slate-600 mx-1">•</span> <span id="clock-wib" class="font-mono text-slate-300">--:-- WIB</span>
-            </p>
+            <span id="role-badge" class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#0D2B20] text-[#00D67E] border border-[#1C4D3A] ml-1">
+              <span class="h-1.5 w-1.5 rounded-full bg-[#00D67E] animate-pulse"></span>
+              LIVE
+            </span>
           </div>
         </div>
 
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button type="button" onclick="triggerInstallPWA()" class="pwa-install-only inline-flex items-center gap-1.5 bg-surface hover:bg-elevated border border-stroke text-slate-200 text-xs font-semibold px-2.5 sm:px-3 py-2 rounded-xl transition active:scale-95">
-            <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="clock-wib" class="hidden md:inline-block font-mono text-xs text-slate-300 bg-surface border border-stroke px-2.5 py-1.5 rounded-full">--:-- WIB</span>
+
+          <button type="button" onclick="triggerInstallPWA()" class="pwa-install-only inline-flex items-center gap-1.5 bg-surface hover:bg-elevated border border-stroke text-slate-200 text-xs font-semibold px-3 py-2 rounded-full transition active:scale-95">
+            <svg class="w-3.5 h-3.5 text-[#00D67E] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
             </svg>
             <span class="hidden sm:inline">Download App</span>
             <span class="sm:hidden">App</span>
           </button>
 
-          <a href="#disclaimer-box" class="hidden md:inline-flex items-center bg-surface hover:bg-elevated border border-stroke text-slate-300 text-xs font-semibold px-3 py-2 rounded-xl transition">
-            Disclaimer
-          </a>
-
-          <button onclick="salinSemuaValid()" class="bg-[#E6EDF3] hover:bg-white text-[#0D1117] text-xs font-bold px-3 sm:px-3.5 py-2 rounded-xl transition active:scale-95">
+          <button onclick="salinSemuaValid()" class="bg-[#00D67E] hover:bg-[#00E889] text-[#05140E] text-xs font-extrabold px-3.5 py-2 rounded-full transition active:scale-95">
             Salin Plan
           </button>
 
+          <!-- Notification / Macro Bell Icon -->
+          <button onclick="gantiMenu('berita')" title="Notifikasi & Risiko Makro" class="relative bg-surface hover:bg-elevated border border-stroke text-slate-200 hover:text-white p-2 rounded-full transition active:scale-95">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+            <span id="header-bell-dot" class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500"></span>
+          </button>
+
           <!-- ADMIN ONLY SETTINGS GEAR BUTTON -->
-          <button id="btn-admin-settings" onclick="bukaModalSettings()" title="Pengaturan Admin" class="hidden relative bg-surface hover:bg-elevated border border-stroke text-slate-300 hover:text-white p-2 rounded-xl transition active:scale-95">
+          <button id="btn-admin-settings" onclick="bukaModalSettings()" title="Pengaturan Admin" class="hidden relative bg-surface hover:bg-elevated border border-stroke text-slate-200 hover:text-white p-2 rounded-full transition active:scale-95">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
-            <span id="pending-dot" class="hidden absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+            <span id="pending-dot" class="hidden absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-amber-400"></span>
           </button>
         </div>
       </div>
 
       <!-- Desktop / Scrollable Navigation Tabs -->
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 flex gap-1.5 border-t border-stroke/80 overflow-x-auto no-scrollbar">
-        <button onclick="gantiMenu('sinyal')" id="nav-sinyal" class="nav-tab border-b-2 border-white text-white text-xs font-bold px-3.5 py-2.5 whitespace-nowrap">
+      <div class="relative max-w-6xl mx-auto px-4 sm:px-6 flex gap-1.5 border-t border-stroke/80 overflow-x-auto no-scrollbar">
+        <button onclick="gantiMenu('sinyal')" id="nav-sinyal" class="nav-tab border-b-2 border-[#00D67E] text-[#00D67E] text-xs font-bold px-3.5 py-2.5 whitespace-nowrap">
           Sinyal 09:00
         </button>
         <button onclick="gantiMenu('scalping')" id="nav-scalping" class="nav-tab border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-xs font-semibold px-3.5 py-2.5 whitespace-nowrap inline-flex items-center gap-1.5">
-          <span id="scalp-nav-dot" class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          Radar Scalping <span id="badge-scalp" class="ml-0.5 px-1.5 py-0.2 rounded bg-elevated text-[10px] font-mono text-slate-300 border border-stroke">LIVE</span>
+          <span id="scalp-nav-dot" class="h-2 w-2 rounded-full bg-[#00D67E] animate-pulse"></span>
+          Radar Scalping <span id="badge-scalp" class="ml-0.5 px-1.5 py-0.2 rounded-full bg-elevated text-[10px] font-mono text-slate-300 border border-stroke">LIVE</span>
         </button>
         <button onclick="gantiMenu('investment')" id="nav-investment" class="nav-tab border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-xs font-semibold px-3.5 py-2.5 whitespace-nowrap inline-flex items-center gap-1.5">
           <span>Investment (+50%)</span>
-          <span id="badge-investment" class="px-1.5 py-0.2 rounded bg-elevated text-[10px] font-mono text-slate-300 border border-stroke">0</span>
+          <span id="badge-investment" class="px-1.5 py-0.2 rounded-full bg-elevated text-[10px] font-mono text-slate-300 border border-stroke">0</span>
         </button>
         <button onclick="gantiMenu('history')" id="nav-history" class="nav-tab border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-xs font-semibold px-3.5 py-2.5 whitespace-nowrap">
-          Riwayat TP/SL <span id="badge-history" class="ml-1 px-1.5 py-0.2 rounded bg-elevated text-[10px] font-mono text-slate-300 border border-stroke">0</span>
+          Riwayat TP/SL <span id="badge-history" class="ml-1 px-1.5 py-0.2 rounded-full bg-elevated text-[10px] font-mono text-slate-300 border border-stroke">0</span>
         </button>
         <button onclick="gantiMenu('berita')" id="nav-berita" class="nav-tab border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-xs font-semibold px-3.5 py-2.5 whitespace-nowrap">
-          Berita & Makro <span id="badge-risk" class="ml-1 px-1.5 py-0.2 rounded bg-elevated text-[10px] font-mono text-slate-300 border border-stroke">-</span>
+          Berita & Makro <span id="badge-risk" class="ml-1 px-1.5 py-0.2 rounded-full bg-elevated text-[10px] font-mono text-slate-300 border border-stroke">-</span>
         </button>
         <button onclick="gantiMenu('funnel')" id="nav-funnel" class="nav-tab border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-xs font-semibold px-3.5 py-2.5 whitespace-nowrap">
           Screening (15→5)
@@ -229,110 +251,91 @@
         <!-- ADMIN ONLY TAB -->
         <button onclick="gantiMenu('admin')" id="nav-admin" class="hidden nav-tab border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-xs font-semibold px-3.5 py-2.5 whitespace-nowrap items-center gap-1.5">
           <span>Admin Studio</span>
-          <span id="badge-admin-err" class="px-1.5 py-0.2 rounded bg-elevated text-[10px] font-mono font-bold text-emerald-400 border border-stroke">OK</span>
+          <span id="badge-admin-err" class="px-1.5 py-0.2 rounded-full bg-elevated text-[10px] font-mono font-bold text-[#00D67E] border border-stroke">OK</span>
         </button>
       </div>
     </header>
 
-    <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-12 flex-1 space-y-5">
+    <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4 pb-12 flex-1 space-y-5">
 
-      <!-- Global Macro Ticker Strip -->
-      <section id="macro-strip" class="flex lg:grid lg:grid-cols-5 gap-2.5 overflow-x-auto no-scrollbar pb-0.5"></section>
+      <!-- Global Macro Ticker Strip (Clean Horizontal Bar like Mockup) -->
+      <section id="macro-strip" class="flex lg:grid lg:grid-cols-5 gap-2 overflow-x-auto no-scrollbar pb-0.5"></section>
 
       <!-- MACRO RISK GUARD BANNER -->
-      <section id="macro-guard-banner" class="hidden rounded-xl p-4 sm:p-5 border space-y-2 animate-card"></section>
-
-      <!-- Executive KPI Overview -->
-      <section class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div class="bg-surface border border-stroke rounded-xl p-4">
-          <span class="text-[11px] font-medium text-slate-400 block">Status Sinyal</span>
-          <div class="flex items-baseline justify-between mt-1.5">
-            <span id="stat-valid" class="text-xl sm:text-2xl font-mono font-bold text-emerald-400">0</span>
-            <span id="stat-valid-sub" class="text-[10px] font-mono text-slate-400">Siap 09:00</span>
-          </div>
-        </div>
-        <div class="bg-surface border border-stroke rounded-xl p-4">
-          <span class="text-[11px] font-medium text-slate-400 block">Dominasi Bandar</span>
-          <div class="flex items-baseline justify-between mt-1.5">
-            <span id="stat-dom" class="text-xl sm:text-2xl font-mono font-bold text-white">0%</span>
-            <span class="text-[10px] font-mono text-slate-400">Avg Top 3</span>
-          </div>
-        </div>
-        <div class="bg-surface border border-stroke rounded-xl p-4">
-          <span class="text-[11px] font-medium text-slate-400 block">Tanggal Call / Acuan EOD</span>
-          <div class="flex items-baseline justify-between mt-1.5">
-            <span id="label-eod" class="text-base sm:text-lg font-mono font-bold text-white">-</span>
-            <span class="text-[10px] font-mono text-slate-400">08:00 WIB</span>
-          </div>
-        </div>
-      </section>
+      <section id="macro-guard-banner" class="hidden rounded-2xl p-4 sm:p-5 border space-y-2 animate-card"></section>
 
       <!-- VIEW 1: SINYAL EKSEKUSI -->
       <div id="view-sinyal" class="space-y-5">
 
-        <!-- Filter Harga Saham (Budget 1 Lot) -->
-        <section class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 class="text-xs sm:text-sm font-bold text-white">Filter Harga Saham (Budget 1 Lot)</h2>
-              <p class="text-[11px] text-slate-400">Sesuaikan batas harga per lembar dengan modal Anda.</p>
+        <!-- Horizontal Pill Filter Row (Matching Image 1) -->
+        <section class="space-y-3">
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button type="button" data-price-btn="0" onclick="setFilterHarga(0)"
+              class="price-preset-btn shrink-0 rounded-full px-4 py-2 text-xs font-extrabold bg-[#00D67E] text-[#05140E] border border-[#00D67E] transition">
+              Semua
+            </button>
+            <button type="button" data-price-btn="200" onclick="setFilterHarga(200)"
+              class="price-preset-btn shrink-0 rounded-full px-4 py-2 text-xs font-semibold bg-surface hover:bg-elevated text-slate-300 border border-stroke transition">
+              ≤ Rp 200
+            </button>
+            <button type="button" data-price-btn="500" onclick="setFilterHarga(500)"
+              class="price-preset-btn shrink-0 rounded-full px-4 py-2 text-xs font-semibold bg-surface hover:bg-elevated text-slate-300 border border-stroke transition">
+              ≤ Rp 500
+            </button>
+            <button type="button" data-price-btn="1000" onclick="setFilterHarga(1000)"
+              class="price-preset-btn shrink-0 rounded-full px-4 py-2 text-xs font-semibold bg-surface hover:bg-elevated text-slate-300 border border-stroke transition">
+              ≤ Rp 1.000
+            </button>
+            <div class="relative shrink-0 w-36">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">Rp</span>
+              <input id="input-max-harga-bpjs" type="number" min="50" step="10" placeholder="Maks harga..."
+                oninput="onInputMaxHarga(this.value)"
+                class="w-full bg-surface border border-stroke focus:border-[#00D67E] rounded-full pl-8 pr-3 py-1.5 text-xs font-mono font-semibold text-white outline-none" />
             </div>
-            <span id="label-aktif-harga-bpjs" class="self-start sm:self-auto px-2.5 py-1 rounded-lg bg-elevated border border-stroke text-[10px] font-mono font-semibold text-slate-200">
+            <span id="label-aktif-harga-bpjs" class="shrink-0 px-3 py-1.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono font-semibold text-slate-300">
               Filter: Semua Harga
             </span>
           </div>
 
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1">
-              <button type="button" data-price-btn="0" onclick="setFilterHarga(0)"
-                class="price-preset-btn border border-slate-300 bg-elevated text-white rounded-xl px-3 py-2 text-left transition">
-                <span class="text-xs font-bold block">Semua Harga</span>
-                <span class="text-[10px] font-mono text-slate-400">Tanpa batas harga</span>
-              </button>
-              <button type="button" data-price-btn="200" onclick="setFilterHarga(200)"
-                class="price-preset-btn border border-stroke bg-canvas hover:bg-elevated text-slate-300 rounded-xl px-3 py-2 text-left transition">
-                <span class="text-xs font-bold block">≤ Rp 200</span>
-                <span class="text-[10px] font-mono text-slate-400">±Rp 20 rb/lot</span>
-              </button>
-              <button type="button" data-price-btn="500" onclick="setFilterHarga(500)"
-                class="price-preset-btn border border-stroke bg-canvas hover:bg-elevated text-slate-300 rounded-xl px-3 py-2 text-left transition">
-                <span class="text-xs font-bold block">≤ Rp 500</span>
-                <span class="text-[10px] font-mono text-slate-400">±Rp 50 rb/lot</span>
-              </button>
-              <button type="button" data-price-btn="1000" onclick="setFilterHarga(1000)"
-                class="price-preset-btn border border-stroke bg-canvas hover:bg-elevated text-slate-300 rounded-xl px-3 py-2 text-left transition">
-                <span class="text-xs font-bold block">≤ Rp 1.000</span>
-                <span class="text-[10px] font-mono text-slate-400">±Rp 100 rb/lot</span>
-              </button>
-            </div>
-
-            <div class="flex items-center gap-2 lg:w-64 shrink-0">
-              <div class="relative flex-1">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">Rp</span>
-                <input id="input-max-harga-bpjs" type="number" min="50" step="10" placeholder="Maks harga bebas..."
-                  oninput="onInputMaxHarga(this.value)"
-                  class="w-full bg-canvas border border-stroke focus:border-slate-400 rounded-xl pl-8 pr-3 py-2.5 text-xs font-mono font-semibold text-white outline-none" />
+          <!-- Compact KPI Strip -->
+          <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+            <div class="bg-surface border border-stroke rounded-2xl p-3.5">
+              <span class="text-[11px] font-medium text-slate-400 block">Status Sinyal</span>
+              <div class="flex items-baseline justify-between mt-1">
+                <span id="stat-valid" class="text-lg sm:text-2xl font-mono font-bold text-[#00D67E]">0</span>
+                <span id="stat-valid-sub" class="text-[10px] font-mono text-slate-400">Siap 09:00</span>
               </div>
-              <button type="button" onclick="setFilterHarga(0)" class="bg-elevated hover:bg-stroke border border-stroke text-slate-300 text-[11px] font-semibold px-3 py-2.5 rounded-xl transition">
-                Reset
-              </button>
+            </div>
+            <div class="bg-surface border border-stroke rounded-2xl p-3.5">
+              <span class="text-[11px] font-medium text-slate-400 block">Dominasi Bandar</span>
+              <div class="flex items-baseline justify-between mt-1">
+                <span id="stat-dom" class="text-lg sm:text-2xl font-mono font-bold text-white">0%</span>
+                <span class="text-[10px] font-mono text-slate-400">Avg Top 3</span>
+              </div>
+            </div>
+            <div class="bg-surface border border-stroke rounded-2xl p-3.5">
+              <span class="text-[11px] font-medium text-slate-400 block">Tanggal Call</span>
+              <div class="flex items-baseline justify-between mt-1">
+                <span id="label-eod" class="text-sm sm:text-lg font-mono font-bold text-white truncate">-</span>
+                <span class="text-[10px] font-mono text-slate-400 hidden sm:inline">08:00 WIB</span>
+              </div>
             </div>
           </div>
         </section>
 
         <!-- REKOMENDASI UTAMA BPJS -->
-        <section id="box-rekomendasi-bpjs" class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-4"></section>
+        <section id="box-rekomendasi-bpjs" class="space-y-3"></section>
 
         <!-- Grid Daftar Sinyal Reguler + Sidebar Panduan -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
           <!-- Sidebar Controls -->
           <aside class="lg:col-span-4 lg:order-2 lg:sticky lg:top-28 space-y-4">
-            <div class="bg-surface border border-stroke rounded-xl p-4 space-y-3.5">
+            <div class="bg-surface border border-stroke rounded-2xl p-4 space-y-3.5">
               <div>
                 <span class="text-xs font-bold text-white block">Filter & Aturan Eksekusi</span>
                 <span class="text-[11px] text-slate-400 leading-relaxed block mt-0.5">
-                  Cek <strong class="text-white">Tanggal Call</strong> sebelum masuk, lalu patuhi <strong class="text-emerald-400">Target TP</strong> dan <strong class="text-rose-400">Cut Loss (SL)</strong>.
+                  Cek <strong class="text-white">Tanggal Call</strong> sebelum masuk, lalu patuhi <strong class="text-[#00D67E]">Target TP</strong> dan <strong class="text-rose-400">Cut Loss (SL)</strong>.
                 </span>
               </div>
 
@@ -350,40 +353,40 @@
                 <span class="font-bold text-white block">Kriteria Rekomendasi Utama:</span>
                 <p class="text-slate-300 leading-relaxed">• <strong class="text-white">Skor Kelayakan ≥ 75/100</strong> (40% Winrate, 30% Dominasi Bandar ≥ 45%, 20% Jarak Modal Bandar ≤ +3%, 10% Likuiditas ≥ 5M).</p>
                 <p class="text-slate-300 leading-relaxed">• Winrate historis <strong class="text-white">≥ 70%</strong> & Risk Makro <strong class="text-white">&lt; 7/10</strong>.</p>
-                <p class="text-slate-300 leading-relaxed">• Buka <button type="button" onclick="gantiMenu('history')" class="text-sky-400 font-semibold underline">Riwayat TP/SL</button> untuk evaluasi hasil call sebelumnya.</p>
+                <p class="text-slate-300 leading-relaxed">• Buka <button type="button" onclick="gantiMenu('history')" class="text-[#00D67E] font-semibold underline">Riwayat TP/SL</button> untuk evaluasi hasil call sebelumnya.</p>
               </div>
             </div>
 
             <!-- Desktop Macro Summary Card -->
-            <div class="hidden lg:block bg-surface border border-stroke rounded-xl p-4 space-y-2.5">
+            <div class="hidden lg:block bg-surface border border-stroke rounded-2xl p-4 space-y-2.5">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-white">Ringkasan Makro</span>
-                <span id="sidebar-risk-badge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-elevated text-slate-200 border border-stroke">NORMAL</span>
+                <span id="sidebar-risk-badge" class="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-elevated text-[#00D67E] border border-stroke">NORMAL</span>
               </div>
               <p id="sidebar-macro-headline" class="text-xs font-medium text-slate-200 leading-snug">Memuat kondisi pasar...</p>
-              <button onclick="gantiMenu('berita')" class="text-[11px] font-mono font-semibold text-sky-400 hover:underline pt-1 inline-block">
+              <button onclick="gantiMenu('berita')" class="text-[11px] font-mono font-semibold text-[#00D67E] hover:underline pt-1 inline-block">
                 Berita & Indeks Global →
               </button>
             </div>
 
             <!-- ADMIN ONLY: Telemetry Widget -->
-            <div id="admin-sidebar-card" class="hidden bg-surface border border-stroke rounded-xl p-4 space-y-2.5">
+            <div id="admin-sidebar-card" class="hidden bg-surface border border-stroke rounded-2xl p-4 space-y-2.5">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-white">Telemetri Admin</span>
-                <span class="text-[10px] font-mono text-slate-400">PRIVATE</span>
+                <span class="text-[10px] font-mono text-[#00D67E]">PRIVATE</span>
               </div>
               <div class="grid grid-cols-2 gap-2 font-mono text-[11]">
-                <div class="bg-canvas p-2.5 rounded-lg border border-stroke">
+                <div class="bg-canvas p-2.5 rounded-xl border border-stroke">
                   <span class="text-slate-400 block text-[10px]">Sisa Index Alpha</span>
                   <strong id="sidebar-ia-quota" class="text-white">5 / 5</strong>
                 </div>
-                <div class="bg-canvas p-2.5 rounded-lg border border-stroke">
+                <div class="bg-canvas p-2.5 rounded-xl border border-stroke">
                   <span class="text-slate-400 block text-[10px]">Groq AI Calls</span>
                   <strong id="sidebar-groq-calls" class="text-white">0 hari ini</strong>
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2">
-                <button onclick="gantiMenu('admin')" class="w-full bg-elevated hover:bg-stroke border border-stroke text-white text-[11px] font-semibold py-2 rounded-xl transition">
+                <button onclick="gantiMenu('admin')" class="w-full bg-[#00D67E] hover:bg-[#00E889] text-[#05140E] text-[11px] font-extrabold py-2 rounded-xl transition">
                   Admin Studio
                 </button>
                 <button onclick="bukaModalSettings()" class="w-full bg-elevated hover:bg-stroke border border-stroke text-slate-200 text-[11px] font-semibold py-2 rounded-xl transition">
@@ -394,12 +397,15 @@
           </aside>
 
           <!-- Main Signal Cards Column -->
-          <div class="lg:col-span-8 lg:order-1 space-y-4">
-            <div class="flex items-center justify-between px-1">
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Sinyal Harian</h3>
+          <div class="lg:col-span-8 lg:order-1 space-y-3.5">
+            <div class="flex items-end justify-between px-1">
+              <div>
+                <h2 class="text-lg font-extrabold text-white tracking-tight">Sinyal Hari Ini</h2>
+                <p class="text-xs text-slate-400">Rekomendasi Saham & Akumulasi Bandar</p>
+              </div>
               <span id="count-reguler-bpjs" class="text-[11px] font-mono text-slate-400">0 emiten</span>
             </div>
-            <div id="container-sinyal" class="space-y-3.5"></div>
+            <div id="container-sinyal" class="space-y-4"></div>
           </div>
 
         </div>
@@ -407,74 +413,65 @@
 
       <!-- VIEW 1B: RADAR SCALPING LIVE -->
       <div id="view-scalping" class="hidden space-y-5">
-        <div class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div class="flex items-center gap-2">
-                <span id="scalp-live-dot" class="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-ping"></span>
-                <h2 class="text-sm sm:text-base font-bold text-white">Radar Scalping Intraday (09:00 – 15:50 WIB)</h2>
+                <span id="scalp-live-dot" class="h-2.5 w-2.5 rounded-full bg-[#00D67E] animate-ping"></span>
+                <h2 class="text-base font-extrabold text-white">Radar Scalping Intraday (09:00 – 15:50 WIB)</h2>
               </div>
-              <p class="text-[11px] text-slate-400 mt-1">Lonjakan transaksi 5 menit, rasio volume, & posisi VWAP real-time</p>
+              <p class="text-xs text-slate-400 mt-1">Lonjakan transaksi 5 menit, rasio volume, & grafik momentum VWAP real-time</p>
             </div>
             <div class="sm:text-right flex sm:flex-col items-center sm:items-end justify-between gap-2">
-              <span id="scalp-session-badge" class="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-elevated text-emerald-400 border border-stroke">MEMUAT STATUS...</span>
+              <span id="scalp-session-badge" class="px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39]">MEMUAT STATUS...</span>
               <span id="scalp-updated-wib" class="text-[11px] font-mono text-slate-400">Sinkronisasi otomatis...</span>
             </div>
           </div>
 
           <div class="pt-3 border-t border-stroke space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-[11px] font-semibold text-slate-300">Filter Harga Saham (Budget 1 Lot)</span>
-              <span id="label-aktif-harga-scalp" class="text-[10px] font-mono font-semibold text-slate-200">Filter: Semua Harga</span>
-            </div>
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1">
-                <button type="button" data-price-btn="0" onclick="setFilterHarga(0)"
-                  class="price-preset-btn border border-slate-300 bg-elevated text-white rounded-xl px-3 py-2 text-left transition">
-                  <span class="text-xs font-bold block">Semua Harga</span>
-                  <span class="text-[10px] font-mono text-slate-400">Tanpa batas</span>
-                </button>
-                <button type="button" data-price-btn="200" onclick="setFilterHarga(200)"
-                  class="price-preset-btn border border-stroke bg-canvas hover:bg-elevated text-slate-300 rounded-xl px-3 py-2 text-left transition">
-                  <span class="text-xs font-bold block">≤ Rp 200</span>
-                  <span class="text-[10px] font-mono text-slate-400">±Rp 20 rb/lot</span>
-                </button>
-                <button type="button" data-price-btn="500" onclick="setFilterHarga(500)"
-                  class="price-preset-btn border border-stroke bg-canvas hover:bg-elevated text-slate-300 rounded-xl px-3 py-2 text-left transition">
-                  <span class="text-xs font-bold block">≤ Rp 500</span>
-                  <span class="text-[10px] font-mono text-slate-400">±Rp 50 rb/lot</span>
-                </button>
-                <button type="button" data-price-btn="1000" onclick="setFilterHarga(1000)"
-                  class="price-preset-btn border border-stroke bg-canvas hover:bg-elevated text-slate-300 rounded-xl px-3 py-2 text-left transition">
-                  <span class="text-xs font-bold block">≤ Rp 1.000</span>
-                  <span class="text-[10px] font-mono text-slate-400">±Rp 100 rb/lot</span>
-                </button>
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              <button type="button" data-price-btn="0" onclick="setFilterHarga(0)"
+                class="price-preset-btn shrink-0 rounded-full px-4 py-1.5 text-xs font-extrabold bg-[#00D67E] text-[#05140E] border border-[#00D67E] transition">
+                Semua
+              </button>
+              <button type="button" data-price-btn="200" onclick="setFilterHarga(200)"
+                class="price-preset-btn shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold bg-canvas hover:bg-elevated text-slate-300 border border-stroke transition">
+                ≤ Rp 200
+              </button>
+              <button type="button" data-price-btn="500" onclick="setFilterHarga(500)"
+                class="price-preset-btn shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold bg-canvas hover:bg-elevated text-slate-300 border border-stroke transition">
+                ≤ Rp 500
+              </button>
+              <button type="button" data-price-btn="1000" onclick="setFilterHarga(1000)"
+                class="price-preset-btn shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold bg-canvas hover:bg-elevated text-slate-300 border border-stroke transition">
+                ≤ Rp 1.000
+              </button>
+              <div class="relative shrink-0 w-36">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">Rp</span>
+                <input id="input-max-harga-scalp" type="number" min="50" step="10" placeholder="Maks harga..."
+                  oninput="onInputMaxHarga(this.value)"
+                  class="w-full bg-canvas border border-stroke focus:border-[#00D67E] rounded-full pl-8 pr-3 py-1.5 text-xs font-mono font-semibold text-white outline-none" />
               </div>
-
-              <div class="flex items-center gap-2 lg:w-72 shrink-0">
-                <div class="relative flex-1">
-                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-mono text-slate-400">Rp</span>
-                  <input id="input-max-harga-scalp" type="number" min="50" step="10" placeholder="Maks harga..."
-                    oninput="onInputMaxHarga(this.value)"
-                    class="w-full bg-canvas border border-stroke focus:border-slate-400 rounded-xl pl-8 pr-3 py-2 text-xs font-mono font-semibold text-white outline-none" />
-                </div>
-                <select id="filter-scalp-status" onchange="renderScalping()" class="bg-canvas border border-stroke rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 outline-none">
-                  <option value="ALL">Semua Status</option>
-                  <option value="HOT BREAKOUT">Hot Breakout</option>
-                  <option value="SCALP READY">Scalp Ready</option>
-                  <option value="MOMENTUM WATCH">Watch</option>
-                </select>
-              </div>
+              <select id="filter-scalp-status" onchange="renderScalping()" class="shrink-0 bg-canvas border border-stroke rounded-full px-3.5 py-1.5 text-xs font-semibold text-slate-200 outline-none">
+                <option value="ALL">Semua Status</option>
+                <option value="HOT BREAKOUT">Hot Breakout</option>
+                <option value="SCALP READY">Scalp Ready</option>
+                <option value="MOMENTUM WATCH">Watch</option>
+              </select>
             </div>
+            <span id="label-aktif-harga-scalp" class="text-[10px] font-mono text-slate-400 block">Filter: Semua Harga</span>
           </div>
         </div>
 
         <!-- REKOMENDASI UTAMA SCALPING -->
-        <section id="box-rekomendasi-scalp" class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-4"></section>
+        <section id="box-rekomendasi-scalp" class="space-y-3"></section>
 
         <div class="space-y-3">
-          <div class="flex items-center justify-between px-1">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Radar Intraday</h3>
+          <div class="flex items-end justify-between px-1">
+            <div>
+              <h3 class="text-base font-extrabold text-white">Radar Intraday</h3>
+              <p class="text-xs text-slate-400">Pantauan Lonjakan Volume & Chart Intraday</p>
+            </div>
             <span id="count-reguler-scalp" class="text-[11px] font-mono text-slate-400">0 emiten</span>
           </div>
           <div id="container-scalping" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -483,17 +480,17 @@
 
       <!-- VIEW 1D: INVESTMENT (+50% – MULTIBAGGER) -->
       <div id="view-investment" class="hidden space-y-5">
-        <div class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono font-bold text-slate-200">TARGET +50% – MULTIBAGGER</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-[#0D2B20] border border-[#1B4B39] text-[10px] font-mono font-bold text-[#00D67E]">TARGET +50% – MULTIBAGGER</span>
                 <span id="inv-tanggal-bursa" class="text-[11px] font-mono text-slate-400">Acuan: -</span>
               </div>
-              <h2 class="text-sm sm:text-base font-bold text-white mt-1.5">Akumulasi Menengah & Katalis Korporasi</h2>
-              <p class="text-[11px] text-slate-400 mt-0.5">Akuisisi / Backdoor / Pengendali Baru, Rights Issue Injeksi Aset, & Pertumbuhan EPS Positif.</p>
+              <h2 class="text-base font-extrabold text-white mt-1.5">Akumulasi Menengah & Katalis Korporasi</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Akuisisi / Backdoor / Pengendali Baru, Rights Issue Injeksi Aset, & Pertumbuhan EPS Positif.</p>
             </div>
-            <span id="inv-regime-badge" class="self-start sm:self-center px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-elevated text-slate-200 border border-stroke shrink-0">NORMAL</span>
+            <span id="inv-regime-badge" class="self-start sm:self-center px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-elevated text-[#00D67E] border border-stroke shrink-0">NORMAL</span>
           </div>
 
           <p id="inv-ringkasan-strategi" class="text-xs text-slate-200 leading-relaxed bg-canvas p-3.5 rounded-xl border border-stroke">
@@ -523,7 +520,7 @@
               <div class="flex items-center gap-2">
                 <input id="input-max-harga-inv" type="number" min="50" step="10" placeholder="Contoh: 1000 (0 = semua)"
                   oninput="onInputMaxHarga(this.value)"
-                  class="w-full bg-canvas border border-stroke focus:border-slate-400 rounded-xl px-3 py-2 text-xs font-mono font-semibold text-white outline-none" />
+                  class="w-full bg-canvas border border-stroke focus:border-[#00D67E] rounded-xl px-3 py-2 text-xs font-mono font-semibold text-white outline-none" />
                 <button type="button" onclick="setFilterHarga(0)" class="bg-elevated hover:bg-stroke border border-stroke text-slate-300 text-[11px] font-semibold px-2.5 py-2 rounded-xl transition shrink-0">
                   Reset
                 </button>
@@ -534,26 +531,26 @@
 
         <div class="space-y-3">
           <div class="flex items-center justify-between px-1">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Kandidat Investment</h3>
+            <h3 class="text-sm font-extrabold text-white">Kandidat Investment</h3>
             <span id="count-investment-list" class="text-[11px] font-mono text-slate-400">0 emiten</span>
           </div>
           <div id="container-investment" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
         </div>
 
-        <section id="box-katalis-korporasi" class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-3"></section>
+        <section id="box-katalis-korporasi" class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3"></section>
       </div>
 
       <!-- VIEW 1C: RIWAYAT SINYAL & HASIL TP/SL -->
       <div id="view-history" class="hidden space-y-4">
-        <div class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 class="text-sm sm:text-base font-bold text-white">Riwayat Call & Evaluasi TP / SL</h2>
+              <h2 class="text-base font-extrabold text-white">Riwayat Call & Evaluasi TP / SL</h2>
               <p class="text-xs text-slate-400 mt-0.5">Arsip call sinyal beserta pencapaian Target Profit (TP) atau Cut Loss (SL).</p>
             </div>
-            <div class="flex gap-2.5 text-xs font-mono bg-canvas px-3.5 py-2.5 rounded-xl border border-stroke shrink-0">
+            <div class="flex gap-3 text-xs font-mono bg-canvas px-4 py-2.5 rounded-2xl border border-stroke shrink-0">
               <div><span class="text-slate-500 block text-[10px]">Total</span><strong id="hist-total" class="text-white">0</strong></div>
-              <div class="border-l border-stroke pl-3"><span class="text-slate-500 block text-[10px]">TP</span><strong id="hist-tp" class="text-emerald-400">0</strong></div>
+              <div class="border-l border-stroke pl-3"><span class="text-slate-500 block text-[10px]">TP</span><strong id="hist-tp" class="text-[#00D67E]">0</strong></div>
               <div class="border-l border-stroke pl-3"><span class="text-slate-500 block text-[10px]">SL</span><strong id="hist-sl" class="text-rose-400">0</strong></div>
             </div>
           </div>
@@ -562,7 +559,7 @@
             <div>
               <label class="text-[10px] font-mono uppercase text-slate-400 block mb-1">Cari Emiten / Tanggal Call</label>
               <input id="search-history" type="text" placeholder="Contoh: BBCA atau 2026-11-27..." oninput="renderHistory()"
-                class="w-full bg-canvas border border-stroke focus:border-slate-400 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none" />
+                class="w-full bg-canvas border border-stroke focus:border-[#00D67E] rounded-xl px-3 py-2 text-xs font-mono text-white outline-none" />
             </div>
             <div>
               <label class="text-[10px] font-mono uppercase text-slate-400 block mb-1">Filter Status Exit (TP / SL)</label>
@@ -581,15 +578,15 @@
 
       <!-- VIEW 2: BERITA VALID & MAKRO GLOBAL -->
       <div id="view-berita" class="hidden space-y-4">
-        <div class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-3">
+        <div class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <h2 class="text-sm sm:text-base font-bold text-white">Makro Global & Sentimen IHSG</h2>
-              <p class="text-[11px] text-slate-400">Pemantauan sentimen pasar global & domestik</p>
+              <h2 class="text-base font-extrabold text-white">Makro Global & Sentimen IHSG</h2>
+              <p class="text-xs text-slate-400">Pemantauan sentimen pasar global & domestik</p>
             </div>
-            <span id="news-regime-badge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold bg-elevated text-slate-200 border border-stroke">NORMAL</span>
+            <span id="news-regime-badge" class="px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39]">NORMAL</span>
           </div>
-          <p id="news-headline-utama" class="text-xs sm:text-sm font-bold text-white leading-snug">Memuat ringkasan makro...</p>
+          <p id="news-headline-utama" class="text-sm font-bold text-white leading-snug">Memuat ringkasan makro...</p>
           <p id="news-ringkasan-makro" class="text-xs text-slate-300 leading-relaxed bg-canvas p-3.5 rounded-xl border border-stroke">-</p>
         </div>
 
@@ -598,17 +595,17 @@
 
       <!-- VIEW 4: TRANSPARANSI SCREENING -->
       <div id="view-funnel" class="hidden space-y-4">
-        <div class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-2">
+        <div class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-2">
           <div class="flex items-center justify-between">
-            <h2 class="text-sm sm:text-base font-bold text-white">Metodologi Seleksi 5 Emiten Prioritas</h2>
-            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-elevated text-slate-300 border border-stroke">QUANTITATIVE FILTER</span>
+            <h2 class="text-base font-extrabold text-white">Metodologi Seleksi 5 Emiten Prioritas</h2>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39]">QUANTITATIVE FILTER</span>
           </div>
           <p id="ai-funnel-reason" class="text-xs text-slate-300 leading-relaxed bg-canvas p-3.5 rounded-xl border border-stroke">
             Memuat ringkasan seleksi kuantitatif...
           </p>
         </div>
 
-        <div class="bg-surface border border-stroke rounded-xl overflow-hidden">
+        <div class="bg-surface border border-stroke rounded-2xl overflow-hidden">
           <div class="p-4 sm:p-5 border-b border-stroke">
             <h3 class="text-sm font-bold text-white">15 Saham Likuid Hasil Penyaringan Pasar</h3>
             <p class="text-[11px] text-slate-400">Daftar emiten likuid sebelum pendalaman data transaksi institusional</p>
@@ -630,43 +627,63 @@
         </div>
       </div>
 
-      <!-- VIEW 5: ADMIN STUDIO & TRANSPARANSI SISTEM (ADMIN OWNER ONLY) -->
+      <!-- VIEW 5: ADMIN STUDIO & TRANSPARANSI SISTEM (ADMIN OWNER ONLY - MATCHING IMAGE 2) -->
       <div id="view-admin" class="hidden space-y-5">
 
-        <section class="bg-surface border border-stroke rounded-xl p-4 sm:p-5">
+        <!-- Admin Studio Top Banner (Matching Image 2) -->
+        <section class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono font-bold text-white">ADMIN STUDIO</span>
-                <span class="text-[11px] font-mono text-slate-400">STAR GROUP INTERNAL</span>
+            <div class="flex items-center gap-3.5">
+              <div class="h-12 w-12 shrink-0 rounded-2xl bg-[#0D2B20] border border-[#1D4E3B] overflow-hidden flex items-center justify-center">
+                <img src="./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpeg"
+                     onerror="if(!this.dataset.alt){this.dataset.alt='1';this.src='./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpg';}else{this.style.display='none';}"
+                     alt="call you — STAR GROUP"
+                     class="h-full w-full object-cover" />
               </div>
-              <h2 class="text-sm sm:text-base font-bold text-white mt-1.5">Monitor Mesin, Kuota API & Log Error</h2>
-              <p class="text-[11px] text-slate-400 mt-0.5">Pantau BPJS, Radar Scalping, Investment (+50%), Berita, Kuota API, dan log error sistem.</p>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-brand text-xl font-bold text-white">call you</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono font-bold text-slate-300">ADMIN OWNER</span>
+                </div>
+                <p class="text-sm font-extrabold tracking-wide text-[#00D67E] mt-0.5">ADMIN STUDIO</p>
+              </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0 flex-wrap">
-              <button type="button" onclick="bukaModalSettings()" class="bg-elevated hover:bg-stroke border border-stroke text-slate-200 text-xs font-semibold px-3.5 py-2 rounded-xl transition">
-                Perizinan User
-              </button>
-              <button type="button" onclick="bersihkanLogErrorAdmin()" class="bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-semibold px-3.5 py-2 rounded-xl transition active:scale-95">
-                Bersihkan Log Error
-              </button>
+            <div class="sm:text-right flex sm:flex-col items-start sm:items-end justify-between gap-1.5">
+              <span class="text-xs font-extrabold tracking-widest text-white uppercase">STAR GROUP</span>
+              <span id="admin-last-update-label" class="text-[11px] font-mono text-slate-400">Status update: -</span>
             </div>
           </div>
         </section>
 
-        <section id="admin-health-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></section>
-
-        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div id="admin-bpjs-transparency" class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-3.5"></div>
-          <div id="admin-scalp-news-transparency" class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-3.5"></div>
+        <!-- STATUS KESEHATAN SISTEM (3-Column Grid + Siaran Sinyal Toggle Card like Image 2) -->
+        <section class="space-y-3">
+          <h3 class="text-xs font-mono font-bold uppercase tracking-widest text-slate-400 px-1">STATUS KESEHATAN SISTEM</h3>
+          <div id="admin-health-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5"></div>
+          <div id="admin-siaran-card"></div>
         </section>
 
-        <section class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-4">
+        <!-- PERSETUJUAN AKSES USER (Directly in Admin Studio like Image 2) -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-mono font-bold uppercase tracking-widest text-slate-400">PERSETUJUAN AKSES USER</h3>
+            <span class="text-[10px] font-mono text-slate-400">Admin: bintanggggariiii0000@gmail.com</span>
+          </div>
+          <div id="admin-studio-users-list" class="space-y-2.5"></div>
+        </section>
+
+        <!-- Alur Kerja & Telemetri -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div id="admin-bpjs-transparency" class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3.5"></div>
+          <div id="admin-scalp-news-transparency" class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3.5"></div>
+        </section>
+
+        <!-- Log Error & Peringatan Sistem -->
+        <section class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-stroke pb-3.5">
             <div>
               <div class="flex items-center gap-2">
                 <h3 class="text-sm font-bold text-white">Log Error & Peringatan Sistem</h3>
-                <span id="admin-error-total-pill" class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono font-bold text-slate-300">0 catatan</span>
+                <span id="admin-error-total-pill" class="px-2.5 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono font-bold text-slate-300">0 catatan</span>
               </div>
               <p class="text-[11px] text-slate-400 mt-0.5">Kegagalan API, RSS, limit AI, atau sinkronisasi data.</p>
             </div>
@@ -676,8 +693,8 @@
                 <option value="ERROR">Hanya ERROR</option>
                 <option value="WARNING">Hanya WARNING</option>
               </select>
-              <button type="button" onclick="bersihkanLogErrorAdmin()" class="bg-elevated hover:bg-stroke border border-stroke text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl transition">
-                Reset Log
+              <button type="button" onclick="bersihkanLogErrorAdmin()" class="bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-semibold px-3 py-2 rounded-xl transition">
+                Bersihkan Log
               </button>
             </div>
           </div>
@@ -688,14 +705,14 @@
       </div>
 
       <!-- PWA DOWNLOAD SECTION -->
-      <section id="pwa-download-section" class="pwa-install-only bg-surface border border-stroke rounded-xl p-4 sm:p-5">
+      <section id="pwa-download-section" class="pwa-install-only bg-surface border border-stroke rounded-2xl p-4 sm:p-5">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div class="space-y-2 max-w-2xl">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="px-2.5 py-0.5 rounded bg-elevated text-slate-200 border border-stroke text-[10px] font-mono font-bold uppercase tracking-wider">
+              <span class="px-2.5 py-0.5 rounded-full bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39] text-[10px] font-mono font-bold uppercase tracking-wider">
                 PWA INSTALLER
               </span>
-              <span class="px-2.5 py-0.5 rounded bg-elevated text-slate-400 border border-stroke text-[10px] font-mono">
+              <span class="px-2.5 py-0.5 rounded-full bg-elevated text-slate-400 border border-stroke text-[10px] font-mono">
                 TAHAP PENGEMBANGAN
               </span>
             </div>
@@ -714,13 +731,13 @@
           </div>
 
           <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 lg:w-60">
-            <button type="button" onclick="triggerInstallPWA()" class="w-full inline-flex items-center justify-center gap-2 bg-[#E6EDF3] hover:bg-white text-[#0D1117] font-bold text-xs px-4 py-3 rounded-xl transition active:scale-95">
+            <button type="button" onclick="triggerInstallPWA()" class="w-full inline-flex items-center justify-center gap-2 bg-[#00D67E] hover:bg-[#00E889] text-[#05140E] font-extrabold text-xs px-4 py-3 rounded-2xl transition active:scale-95">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
               </svg>
               Download Aplikasi
             </button>
-            <button type="button" onclick="bukaModalInstall()" class="w-full bg-elevated hover:bg-stroke border border-stroke text-slate-200 font-semibold text-xs px-4 py-2.5 rounded-xl transition">
+            <button type="button" onclick="bukaModalInstall()" class="w-full bg-elevated hover:bg-stroke border border-stroke text-slate-200 font-semibold text-xs px-4 py-2.5 rounded-2xl transition">
               Cara Pasang Android & iOS
             </button>
           </div>
@@ -728,39 +745,40 @@
       </section>
 
       <!-- DISCLAIMER SECTION -->
-      <section id="disclaimer-box" class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-2">
+      <section id="disclaimer-box" class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-2">
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="px-2.5 py-0.5 rounded bg-elevated text-amber-300 border border-stroke text-[10px] font-mono font-bold uppercase tracking-wider">
+          <span class="px-2.5 py-0.5 rounded-full bg-elevated text-amber-300 border border-stroke text-[10px] font-mono font-bold uppercase tracking-wider">
             DISCLAIMER • STAR GROUP
           </span>
           <span class="text-xs font-bold text-slate-200">“Kita Akan Kaya Bersama” — Purbaya</span>
         </div>
         <p class="text-xs text-slate-300 leading-relaxed">
-          Platform <strong class="text-white">call you</strong> oleh <strong class="text-white">STAR GROUP</strong> dibangun dengan semangat kata-kata Purbaya: <strong class="text-emerald-400">“Kita akan kaya bersama.”</strong> Seluruh sinyal, area beli, target TP, maupun batas Cut Loss (SL) adalah referensi analisis data. Perdagangan saham memiliki risiko—<strong class="text-emerald-400">jika mencapai Profit (TP) mari bersyukur bersama, dan jika menyentuh Cut Loss (SL) jangan hakimi kami,</strong> memakai sinyal kami adalah keputusan Anda.
+          Platform <strong class="text-white">call you</strong> oleh <strong class="text-white">STAR GROUP</strong> dibangun dengan semangat kata-kata Purbaya: <strong class="text-[#00D67E]">“Kita akan kaya bersama.”</strong> Seluruh sinyal, area beli, target TP, maupun batas Cut Loss (SL) adalah referensi analisis data. Perdagangan saham memiliki risiko—<strong class="text-[#00D67E]">jika mencapai Profit (TP) mari bersyukur bersama, dan jika menyentuh Cut Loss (SL) jangan hakimi kami,</strong> memakai sinyal kami adalah keputusan Anda.
         </p>
       </section>
 
     </main>
 
-    <!-- Mobile Bottom Navigation Bar (Stockbit / Ajaib Style) -->
-    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-md border-t border-stroke flex items-center justify-around py-1.5 px-1">
-      <button onclick="gantiMenu('sinyal')" id="bnav-sinyal" class="bnav-item flex flex-col items-center gap-0.5 px-2 py-1 text-white">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
-        <span class="text-[10px] font-bold">Sinyal</span>
-      </button>
-      <button onclick="gantiMenu('scalping')" id="bnav-scalping" class="bnav-item flex flex-col items-center gap-0.5 px-2 py-1 text-slate-400">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+    <!-- Mobile Bottom Navigation Bar (Matching Mockup 1 & 2 with Emerald Active Top Bar) -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#090F0D]/95 backdrop-blur-md border-t border-stroke flex items-center justify-around px-1">
+      <button onclick="gantiMenu('scalping')" id="bnav-scalping" class="bnav-item relative flex flex-col items-center gap-0.5 px-2.5 py-2 text-slate-400">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm3.5 6.5l-2.1 5.2-5.2 2.1 2.1-5.2 5.2-2.1z"/></svg>
         <span class="text-[10px] font-medium">Radar</span>
       </button>
-      <button onclick="gantiMenu('investment')" id="bnav-investment" class="bnav-item flex flex-col items-center gap-0.5 px-2 py-1 text-slate-400">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      <button onclick="gantiMenu('sinyal')" id="bnav-sinyal" class="bnav-item relative flex flex-col items-center gap-0.5 px-2.5 py-2 text-[#00D67E]">
+        <span class="bnav-indicator absolute top-0 inset-x-2 h-0.5 bg-[#00D67E] rounded-full"></span>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <span class="text-[10px] font-bold">Sinyal</span>
+      </button>
+      <button onclick="gantiMenu('investment')" id="bnav-investment" class="bnav-item relative flex flex-col items-center gap-0.5 px-2.5 py-2 text-slate-400">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
         <span class="text-[10px] font-medium">+50%</span>
       </button>
-      <button onclick="gantiMenu('history')" id="bnav-history" class="bnav-item flex flex-col items-center gap-0.5 px-2 py-1 text-slate-400">
+      <button onclick="gantiMenu('history')" id="bnav-history" class="bnav-item relative flex flex-col items-center gap-0.5 px-2.5 py-2 text-slate-400">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <span class="text-[10px] font-medium">Riwayat</span>
       </button>
-      <button onclick="gantiMenu('berita')" id="bnav-berita" class="bnav-item flex flex-col items-center gap-0.5 px-2 py-1 text-slate-400">
+      <button onclick="gantiMenu('berita')" id="bnav-berita" class="bnav-item relative flex flex-col items-center gap-0.5 px-2.5 py-2 text-slate-400">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"/></svg>
         <span class="text-[10px] font-medium">Berita</span>
       </button>
@@ -783,10 +801,10 @@
 
   <!-- Modal Panduan Download / Install PWA -->
   <div id="modal-install-pwa" class="pwa-install-only hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-surface border border-stroke rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl animate-card">
+    <div class="bg-surface border border-stroke rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl animate-card">
       <div class="flex justify-between items-center border-b border-stroke pb-3">
         <div class="flex items-center gap-2.5">
-          <div class="h-9 w-9 shrink-0 rounded-xl bg-elevated border border-stroke overflow-hidden flex items-center justify-center">
+          <div class="h-9 w-9 shrink-0 rounded-xl bg-[#0D2B20] border border-[#1B4B39] overflow-hidden flex items-center justify-center">
             <img src="./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpeg"
                  onerror="if(!this.dataset.alt){this.dataset.alt='1';this.src='./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpg';}else{this.style.display='none';}"
                  alt="call you — STAR GROUP"
@@ -801,25 +819,25 @@
       </div>
 
       <div class="space-y-3 text-xs">
-        <div class="bg-canvas border border-stroke rounded-xl p-3.5 space-y-1">
+        <div class="bg-canvas border border-stroke rounded-2xl p-3.5 space-y-1">
           <span class="text-[11px] font-bold text-amber-300 block">Status Pengembangan Aplikasi</span>
           <p class="text-[11px] text-slate-300 leading-relaxed">
             Aplikasi <strong class="text-white">call you — STAR GROUP</strong> masih dalam <strong class="text-white">tahap pengembangan</strong> dan <strong class="text-white">belum tersedia di Google Play Store maupun Apple App Store</strong>. Instalasi dilakukan langsung melalui browser.
           </p>
         </div>
 
-        <div id="modal-direct-install-box" class="hidden bg-elevated border border-stroke rounded-xl p-3.5 flex items-center justify-between gap-3">
+        <div id="modal-direct-install-box" class="hidden bg-elevated border border-stroke rounded-2xl p-3.5 flex items-center justify-between gap-3">
           <div>
             <span class="text-xs font-bold text-white block">Install 1-Klik Tersedia</span>
             <span class="text-[11px] text-slate-400">Tekan tombol di samping untuk memasang ke layar utama.</span>
           </div>
-          <button type="button" onclick="jalankanNativePrompt()" class="shrink-0 bg-[#E6EDF3] hover:bg-white text-[#0D1117] text-xs font-bold px-3.5 py-2 rounded-xl transition active:scale-95">
+          <button type="button" onclick="jalankanNativePrompt()" class="shrink-0 bg-[#00D67E] hover:bg-[#00E889] text-[#05140E] text-xs font-extrabold px-3.5 py-2 rounded-full transition active:scale-95">
             Install Sekarang
           </button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="bg-canvas border border-stroke rounded-xl p-3.5 space-y-1.5">
+          <div class="bg-canvas border border-stroke rounded-2xl p-3.5 space-y-1.5">
             <span class="text-[11px] font-bold text-white block">1. Android (Chrome)</span>
             <ol class="list-decimal list-inside text-[11px] text-slate-300 space-y-1 leading-relaxed">
               <li>Buka halaman ini di <strong class="text-white">Google Chrome</strong>.</li>
@@ -828,7 +846,7 @@
             </ol>
           </div>
 
-          <div class="bg-canvas border border-stroke rounded-xl p-3.5 space-y-1.5">
+          <div class="bg-canvas border border-stroke rounded-2xl p-3.5 space-y-1.5">
             <span class="text-[11px] font-bold text-white block">2. iPhone (Safari)</span>
             <ol class="list-decimal list-inside text-[11px] text-slate-300 space-y-1 leading-relaxed">
               <li>Buka halaman ini di <strong class="text-white">Safari</strong>.</li>
@@ -840,14 +858,14 @@
       </div>
 
       <div class="flex justify-end gap-2 pt-2 border-t border-stroke">
-        <button onclick="tutupModalInstall()" class="bg-[#E6EDF3] hover:bg-white text-[#0D1117] px-4 py-2 rounded-xl text-xs font-bold">Mengerti</button>
+        <button onclick="tutupModalInstall()" class="bg-[#00D67E] hover:bg-[#00E889] text-[#05140E] px-5 py-2 rounded-full text-xs font-extrabold">Mengerti</button>
       </div>
     </div>
   </div>
 
   <!-- Modal Pengaturan & Kontrol Admin -->
   <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-surface border border-stroke rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+    <div class="bg-surface border border-stroke rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
       <div class="flex justify-between items-center border-b border-stroke pb-3">
         <div>
           <h3 class="text-sm font-bold text-white">Pengaturan Terminal</h3>
@@ -857,7 +875,7 @@
       </div>
 
       <div class="space-y-3.5 text-xs">
-        <div class="bg-canvas border border-stroke rounded-xl p-3.5 space-y-1.5">
+        <div class="bg-canvas border border-stroke rounded-2xl p-3.5 space-y-1.5">
           <span class="text-[11px] font-bold text-amber-300 block">Filosofi & Disclaimer STAR GROUP</span>
           <p class="text-[11px] text-slate-300 leading-relaxed">
             “Kita akan kaya bersama.” — Purbaya. Jika mencapai TP mari bersyukur, jika menyentuh SL disiplin jaga risiko dan jangan menghina kami.
@@ -865,14 +883,14 @@
         </div>
 
         <div id="admin-only-modal-panel" class="hidden space-y-3.5 pt-2 border-t border-stroke">
-          <div class="bg-canvas border border-stroke rounded-xl p-3.5 space-y-2">
+          <div class="bg-canvas border border-stroke rounded-2xl p-3.5 space-y-2">
             <span class="text-[11px] font-bold text-white block">Kuota API (Admin Only)</span>
             <div class="grid grid-cols-2 gap-2 font-mono text-[11]">
-              <div class="bg-surface p-2.5 rounded-lg border border-stroke">
+              <div class="bg-surface p-2.5 rounded-xl border border-stroke">
                 <span class="text-slate-400 block text-[10px]">Index Alpha (Broksum)</span>
                 <strong id="meta-ia-quota" class="text-white">Tersisa 5 / 5</strong>
               </div>
-              <div class="bg-surface p-2.5 rounded-lg border border-stroke">
+              <div class="bg-surface p-2.5 rounded-xl border border-stroke">
                 <span class="text-slate-400 block text-[10px]">Groq AI Calls</span>
                 <strong id="meta-groq-calls" class="text-white">0 panggilan</strong>
               </div>
@@ -880,7 +898,7 @@
             <p id="meta-sync-info" class="text-[10px] text-slate-400 font-mono">Update berita terakhir: -</p>
           </div>
 
-          <div class="bg-canvas border border-stroke rounded-xl p-3.5 space-y-2.5">
+          <div class="bg-canvas border border-stroke rounded-2xl p-3.5 space-y-2.5">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="text-[11px] font-bold text-white">Perizinan Akun Google</span>
               <span class="text-[10px] font-mono text-slate-400">Admin: bintanggggariiii0000@gmail.com</span>
@@ -891,7 +909,7 @@
       </div>
 
       <div class="flex justify-end gap-2 pt-2 border-t border-stroke">
-        <button onclick="tutupModalSettings()" class="bg-[#E6EDF3] hover:bg-white text-[#0D1117] px-4 py-2 rounded-xl text-xs font-bold">Tutup</button>
+        <button onclick="tutupModalSettings()" class="bg-[#00D67E] hover:bg-[#00E889] text-[#05140E] px-5 py-2 rounded-full text-xs font-extrabold">Tutup</button>
       </div>
     </div>
   </div>
@@ -972,15 +990,104 @@
         .replace(/>/g, "&gt;");
     }
 
+    /**
+     * Generates a sleek glowing SVG area sparkline chart matching the mockup design,
+     * seeded deterministically by ticker & actual price metrics (Close, Avg/VWAP, TP, SL, % Change).
+     */
+    function buatChartSinyalSVG(uidKey, opts = {}) {
+      const ticker = String(opts.ticker || "IDX");
+      const pct = Number(opts.pct || 0);
+      const tone = opts.tone || (pct < -1.5 ? "rose" : "mint"); // 'mint' | 'amber' | 'rose'
+      const heightClass = opts.compact ? "h-16" : "h-24";
+
+      const strokeColor = tone === "rose" ? "#FB7185" : tone === "amber" ? "#FBBF24" : "#00D67E";
+      const stopTop = tone === "rose" ? "rgba(251,113,133,0.34)" : tone === "amber" ? "rgba(251,191,36,0.30)" : "rgba(0,214,126,0.36)";
+      const stopBot = "rgba(8,13,11,0.0)";
+
+      // Deterministic hash seed from ticker + price
+      let seed = 0;
+      const seedStr = `${ticker}_${opts.price || 100}_${pct}`;
+      for (let i = 0; i < seedStr.length; i++) {
+        seed = (seed * 31 + seedStr.charCodeAt(i)) % 10007;
+      }
+      const nextRand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+
+      const numPts = 18;
+      const W = 320;
+      const H = 84;
+      const padTop = 10;
+      const padBot = 10;
+
+      // Build realistic wave curve trending upward for bullish signals
+      const rawVals = [];
+      let cur = pct >= 0 ? 34 : 62;
+      const trendStep = pct >= 2 ? 2.4 : pct >= 0 ? 1.6 : -1.5;
+
+      for (let i = 0; i < numPts; i++) {
+        const wave = (nextRand() - 0.44) * 18;
+        cur = Math.max(12, Math.min(88, cur + trendStep + wave));
+        rawVals.push(cur);
+      }
+      // Anchor final point cleanly according to signal direction
+      rawVals[numPts - 1] = pct >= 0
+        ? Math.max(66, Math.min(86, rawVals[numPts - 2] + 6))
+        : Math.max(16, Math.min(38, rawVals[numPts - 2] - 5));
+
+      const minV = Math.min(...rawVals);
+      const maxV = Math.max(...rawVals);
+      const span = Math.max(1, maxV - minV);
+
+      const coords = rawVals.map((v, idx) => {
+        const x = (idx / (numPts - 1)) * W;
+        const norm = (v - minV) / span;
+        const y = H - padBot - norm * (H - padTop - padBot);
+        return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+      });
+
+      // Smooth cubic bezier path
+      let linePath = `M ${coords[0].x} ${coords[0].y}`;
+      for (let i = 0; i < coords.length - 1; i++) {
+        const p0 = coords[i];
+        const p1 = coords[i + 1];
+        const cx = ((p0.x + p1.x) / 2).toFixed(1);
+        linePath += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
+      }
+
+      const lastPt = coords[coords.length - 1];
+      const areaPath = `${linePath} L ${W} ${H} L 0 ${H} Z`;
+      const gradId = `cg_${uidKey.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+      const midY = (H * 0.56).toFixed(1);
+
+      return `
+        <div class="relative w-full ${heightClass} rounded-xl bg-canvas/70 border border-stroke/70 overflow-hidden px-1 pt-1">
+          <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="w-full h-full overflow-visible">
+            <defs>
+              <linearGradient id="${gradId}" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="${stopTop}" />
+                <stop offset="100%" stop-color="${stopBot}" />
+              </linearGradient>
+            </defs>
+            <line x1="0" y1="${midY}" x2="${W}" y2="${midY}" stroke="rgba(148,163,184,0.14)" stroke-width="1" stroke-dasharray="4 4" />
+            <path d="${areaPath}" fill="url(#${gradId})" />
+            <path d="${linePath}" fill="none" stroke="${strokeColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="${lastPt.x}" cy="${lastPt.y}" r="3.5" fill="${strokeColor}" />
+            <circle cx="${lastPt.x}" cy="${lastPt.y}" r="7" fill="${strokeColor}" fill-opacity="0.22" />
+          </svg>
+        </div>`;
+    }
+
     function showToast(pesan, tipe = "info") {
       const box = document.getElementById("toast-box");
       const el = document.createElement("div");
       const warna = tipe === "ok"
-        ? "bg-surface border-emerald-500/50 text-emerald-300"
+        ? "bg-surface border-[#00D67E]/60 text-[#00D67E]"
         : tipe === "err"
         ? "bg-surface border-rose-500/50 text-rose-300"
         : "bg-surface border-stroke text-slate-200";
-      el.className = `pointer-events-auto border ${warna} px-4 py-2.5 rounded-xl text-xs font-medium shadow-2xl animate-card`;
+      el.className = `pointer-events-auto border ${warna} px-4 py-2.5 rounded-2xl text-xs font-medium shadow-2xl animate-card`;
       el.textContent = pesan;
       box.appendChild(el);
       setTimeout(() => el.remove(), 4000);
@@ -1158,7 +1265,9 @@
 
     function updateClockWIB() {
       const wib = getWIBDate();
-      document.getElementById("clock-wib").textContent = `${String(wib.getHours()).padStart(2, "0")}:${String(wib.getMinutes()).padStart(2, "0")} WIB`;
+      const str = `${String(wib.getHours()).padStart(2, "0")}:${String(wib.getMinutes()).padStart(2, "0")} WIB`;
+      const el = document.getElementById("clock-wib");
+      if (el) el.textContent = str;
     }
 
     function setFilterHarga(nominal) {
@@ -1203,8 +1312,8 @@
         const btnVal = Number(btn.getAttribute("data-price-btn"));
         const isActive = btnVal === maxHargaFilter;
         btn.className = isActive
-          ? "price-preset-btn border border-slate-300 bg-elevated text-white rounded-xl px-3 py-2 text-left transition"
-          : "price-preset-btn border border-stroke bg-canvas hover:bg-elevated text-slate-300 rounded-xl px-3 py-2 text-left transition";
+          ? "price-preset-btn shrink-0 rounded-full px-4 py-1.5 text-xs font-extrabold bg-[#00D67E] text-[#05140E] border border-[#00D67E] transition"
+          : "price-preset-btn shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold bg-surface hover:bg-elevated text-slate-300 border border-stroke transition";
       });
     }
 
@@ -1446,7 +1555,7 @@
       const navAdmin = document.getElementById("nav-admin");
       const btnAdminSettings = document.getElementById("btn-admin-settings");
       if (isAdminUser) {
-        roleBadge.textContent = "ADMIN STUDIO";
+        roleBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-[#00D67E] animate-pulse"></span> ADMIN`;
         if (btnAdminSettings) btnAdminSettings.classList.remove("hidden");
         document.getElementById("admin-only-modal-panel").classList.remove("hidden");
         document.getElementById("admin-sidebar-card").classList.remove("hidden");
@@ -1455,7 +1564,7 @@
           navAdmin.classList.add("inline-flex");
         }
       } else {
-        roleBadge.textContent = "VERIFIED";
+        roleBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-[#00D67E] animate-pulse"></span> LIVE`;
         if (btnAdminSettings) btnAdminSettings.classList.add("hidden");
         document.getElementById("admin-only-modal-panel").classList.add("hidden");
         document.getElementById("admin-sidebar-card").classList.add("hidden");
@@ -1576,33 +1685,74 @@
 
     function renderDaftarUserAdmin(usersObj) {
       if (!isAdminUser) return;
-      const container = document.getElementById("admin-users-list");
+      const modalContainer = document.getElementById("admin-users-list");
+      const studioContainer = document.getElementById("admin-studio-users-list");
       const entries = Object.entries(usersObj).filter(([, u]) => (u.email || "").toLowerCase() !== ADMIN_EMAIL.toLowerCase());
       const hasPending = entries.some(([, u]) => u.status === "pending");
 
       document.getElementById("pending-dot").classList.toggle("hidden", !hasPending);
 
       if (entries.length === 0) {
-        container.innerHTML = `<p class="text-[11px] text-slate-500">Belum ada akun Google lain yang meminta akses.</p>`;
+        const emptyHtml = `<div class="bg-surface border border-stroke rounded-2xl p-4 text-xs text-slate-400 text-center">Belum ada akun Google lain yang meminta akses.</div>`;
+        if (modalContainer) modalContainer.innerHTML = emptyHtml;
+        if (studioContainer) studioContainer.innerHTML = emptyHtml;
         return;
       }
 
-      container.innerHTML = entries.map(([uid, u]) => {
-        const isApproved = u.status === "approved";
-        return `
-          <div class="flex items-center justify-between gap-2 bg-surface border border-stroke p-2.5 rounded-lg">
-            <div class="min-w-0">
-              <p class="text-[11px] font-bold text-white truncate">${u.name || "Pengguna"}</p>
-              <p class="text-[10px] font-mono text-slate-400 truncate">${u.email}</p>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              ${isApproved
-                ? `<button onclick="ubahStatusUser('${uid}', 'pending')" class="bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 text-[10px] font-bold px-2.5 py-1 rounded-md">Cabut Izin</button>`
-                : `<button onclick="ubahStatusUser('${uid}', 'approved')" class="bg-[#E6EDF3] hover:bg-white text-[#0D1117] text-[10px] font-bold px-2.5 py-1 rounded-md">Izinkan</button>`
-              }
-            </div>
-          </div>`;
-      }).join("");
+      // Modal compact list
+      if (modalContainer) {
+        modalContainer.innerHTML = entries.map(([uid, u]) => {
+          const isApproved = u.status === "approved";
+          return `
+            <div class="flex items-center justify-between gap-2 bg-surface border border-stroke p-2.5 rounded-xl">
+              <div class="min-w-0">
+                <p class="text-[11px] font-bold text-white truncate">${escapeHtmlAttr(u.name || "Pengguna")}</p>
+                <p class="text-[10px] font-mono text-slate-400 truncate">${escapeHtmlAttr(u.email)}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${isApproved
+                  ? `<button onclick="ubahStatusUser('${uid}', 'pending')" class="bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 text-[10px] font-bold px-2.5 py-1 rounded-full">Cabut Izin</button>`
+                  : `<button onclick="ubahStatusUser('${uid}', 'approved')" class="bg-[#00D67E] hover:bg-[#00E889] text-[#05140E] text-[10px] font-extrabold px-3 py-1 rounded-full">Izinkan</button>`
+                }
+              </div>
+            </div>`;
+        }).join("");
+      }
+
+      // Admin Studio full card list (Matching Image 2)
+      if (studioContainer) {
+        studioContainer.innerHTML = entries.map(([uid, u]) => {
+          const isApproved = u.status === "approved";
+          const reqTime = u.requested_at ? formatTanggalJamWIB(u.requested_at) : "Terdaftar";
+          return `
+            <div class="bg-surface border border-stroke rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 animate-card">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="h-10 w-10 shrink-0 rounded-full bg-canvas border border-stroke flex items-center justify-center text-slate-300">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtmlAttr(u.name || "Pengguna")}</p>
+                  <p class="text-[11px] font-mono text-slate-400 truncate">${escapeHtmlAttr(u.email)} • ${reqTime}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                ${isApproved
+                  ? `<button onclick="ubahStatusUser('${uid}', 'pending')" title="Klik untuk cabut izin" class="inline-flex items-center gap-2 bg-[#0D2B20] border border-[#1B4B39] px-3 py-1.5 rounded-full transition">
+                      <span class="text-[10px] font-mono font-bold text-[#00D67E]">AKTIF</span>
+                      <span class="w-7 h-4 rounded-full bg-[#00D67E] flex items-center justify-end p-0.5">
+                        <span class="w-3 h-3 rounded-full bg-[#05140E]"></span>
+                      </span>
+                    </button>`
+                  : `<button onclick="ubahStatusUser('${uid}', 'approved')" class="bg-[#00D67E] hover:bg-[#00E889] text-[#05140E] text-xs font-extrabold px-4 py-2 rounded-xl transition active:scale-95 mint-glow">
+                      Izinkan
+                    </button>`
+                }
+              </div>
+            </div>`;
+        }).join("");
+      }
     }
 
     async function ubahStatusUser(uid, statusBaru) {
@@ -1691,13 +1841,13 @@
       if (badgeTab) {
         if (hardErrorCount > 0) {
           badgeTab.textContent = `${hardErrorCount} ERR`;
-          badgeTab.className = "px-1.5 py-0.2 rounded bg-rose-500/20 text-[10px] font-mono font-bold text-rose-400 border border-rose-500/40";
+          badgeTab.className = "px-1.5 py-0.2 rounded-full bg-rose-500/20 text-[10px] font-mono font-bold text-rose-400 border border-rose-500/40";
         } else if (warnCount > 0) {
           badgeTab.textContent = `${warnCount} WARN`;
-          badgeTab.className = "px-1.5 py-0.2 rounded bg-amber-500/20 text-[10px] font-mono font-bold text-amber-300 border border-amber-500/40";
+          badgeTab.className = "px-1.5 py-0.2 rounded-full bg-amber-500/20 text-[10px] font-mono font-bold text-amber-300 border border-amber-500/40";
         } else {
           badgeTab.textContent = "OK";
-          badgeTab.className = "px-1.5 py-0.2 rounded bg-elevated text-[10px] font-mono font-bold text-emerald-400 border border-stroke";
+          badgeTab.className = "px-1.5 py-0.2 rounded-full bg-elevated text-[10px] font-mono font-bold text-[#00D67E] border border-stroke";
         }
       }
 
@@ -1705,76 +1855,82 @@
       const bpjsFunnel = Array.isArray(appState.funnel_tahap1) ? appState.funnel_tahap1 : [];
       const bpjsValidCount = bpjsSignals.filter(s => s.sinyal === "VALID BPJS").length;
       const bpjsSyncStr = formatTanggalJamWIB(metaState.last_signal_sync || appState.updated_at);
-      const bpjsStatus = appState.shock_halt ? "HALT GUARD" : bpjsSignals.length > 0 ? "AKTIF" : "MENUNGGU";
-      const bpjsStatusColor = appState.shock_halt
-        ? "text-rose-400 bg-rose-500/15 border-rose-500/40"
-        : bpjsSignals.length > 0
-        ? "text-emerald-400 bg-elevated border-stroke"
-        : "text-amber-300 bg-elevated border-stroke";
+      const bpjsStatus = appState.shock_halt ? "HALT GUARD" : bpjsSignals.length > 0 ? "AKTIF" : "STANDBY";
+
+      const updateLbl = document.getElementById("admin-last-update-label");
+      if (updateLbl) {
+        updateLbl.textContent = `Status update: ${bpjsSyncStr !== "-" ? bpjsSyncStr : (scalpState.updated_wib || "-")}`;
+      }
 
       const scalpList = Array.isArray(scalpState.daftar_scalping) ? scalpState.daftar_scalping : [];
       const isScalpLive = scalpState.session_code === "SESI_1" || scalpState.session_code === "SESI_2";
-      const scalpStatus = isScalpLive ? "LIVE SCAN" : "STANDBY";
-      const scalpStatusColor = isScalpLive
-        ? "text-emerald-400 bg-elevated border-stroke"
-        : "text-amber-300 bg-elevated border-stroke";
+      const scalpStatus = isScalpLive ? "BERJALAN" : "STANDBY";
 
       const newsList = Array.isArray(newsState.berita_valid) ? newsState.berita_valid : [];
       const newsWithImg = newsList.filter(b => String(b.gambar || b.image || "").startsWith("http")).length;
       const newsSyncStr = formatTanggalJamWIB(metaState.last_news_sync || newsState.updated_at);
-      const newsStatus = newsList.length > 0 ? "TERUPDATE" : "KOSONG";
-      const newsStatusColor = newsList.length > 0
-        ? "text-emerald-400 bg-elevated border-stroke"
-        : "text-rose-400 bg-rose-500/15 border-rose-500/40";
 
       const iaUsed = metaState.ia_used_today || 0;
       const iaLimit = metaState.ia_limit_daily || 5;
       const iaSisa = Math.max(0, iaLimit - iaUsed);
+      const iaPct = Math.round((iaSisa / Math.max(1, iaLimit)) * 100);
       const groqCalls = metaState.groq_calls_today || 0;
-      const apiStatus = iaSisa > 0 ? "API AMAN" : "QUOTA HABIS";
-      const apiStatusColor = iaSisa > 0
-        ? "text-emerald-400 bg-elevated border-stroke"
-        : "text-amber-300 bg-elevated border-stroke";
 
       const invList = Array.isArray(investmentState.daftar_investment) ? investmentState.daftar_investment : [];
+      const isBroadcastOn = !(appState.shock_halt || newsState.shock_halt);
 
+      // 3-Column Health Cards (Matching Image 2)
       const healthEl = document.getElementById("admin-health-cards");
       if (healthEl) {
         healthEl.innerHTML = `
-          <div class="bg-surface border border-stroke rounded-xl p-4 space-y-2">
+          <div class="bg-surface border border-stroke rounded-2xl p-4 space-y-2.5">
+            <span class="text-xs sm:text-sm font-bold text-white block">Mesin BPJS</span>
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-white">1. Mesin BPJS</span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${bpjsStatusColor}">${bpjsStatus}</span>
+              <span class="px-3 py-1 rounded-full text-[10px] font-mono font-bold border ${appState.shock_halt ? 'border-rose-500/50 text-rose-400 bg-rose-500/10' : 'border-[#00D67E]/60 text-[#00D67E] bg-[#0D2B20]'}">${bpjsStatus}</span>
+              <span class="h-2.5 w-2.5 rounded-full ${appState.shock_halt ? 'bg-rose-400' : 'bg-[#00D67E] mint-dot-glow'}"></span>
             </div>
-            <p class="text-[11px] font-mono text-slate-300">EOD: <strong class="text-white">${appState.tanggal_bursa || "-"}</strong> • Valid: <strong class="text-emerald-400">${bpjsValidCount}/${bpjsSignals.length}</strong></p>
-            <p class="text-[10px] font-mono text-slate-400">Sync: ${bpjsSyncStr}</p>
+            <p class="text-[11px] font-mono text-slate-400 pt-1">Valid: <strong class="text-white">${bpjsValidCount}/${bpjsSignals.length}</strong> • EOD ${appState.tanggal_bursa || "-"}</p>
           </div>
 
-          <div class="bg-surface border border-stroke rounded-xl p-4 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-white">2. Radar Scalping</span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${scalpStatusColor}">${scalpStatus}</span>
+          <div class="bg-surface border border-stroke rounded-2xl p-4 space-y-2.5">
+            <span class="text-xs sm:text-sm font-bold text-white block">Radar Scalping</span>
+            <div>
+              <span class="px-3 py-1 rounded-full text-[10px] font-mono font-bold border ${isScalpLive ? 'border-[#00D67E]/60 text-[#00D67E] bg-[#0D2B20]' : 'border-amber-400/50 text-amber-300 bg-amber-500/10'}">${scalpStatus}</span>
             </div>
-            <p class="text-[11px] font-mono text-slate-300">Sesi: <strong class="text-white">${scalpState.session_code || "CLOSED"}</strong> • Lolos: <strong class="text-white">${scalpList.length} emiten</strong></p>
-            <p class="text-[10px] font-mono text-slate-400">Heartbeat: ${scalpState.updated_wib || "-"}</p>
+            <div class="text-[11px] font-mono text-slate-400 space-y-0.5 pt-0.5">
+              <p>Kandidat Lolos: <strong class="text-white">${scalpList.length}</strong></p>
+              <p>Heartbeat: <strong class="text-slate-200">${scalpState.updated_wib || "-"}</strong></p>
+            </div>
           </div>
 
-          <div class="bg-surface border border-stroke rounded-xl p-4 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-white">3. Berita & Investment</span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${newsStatusColor}">${newsStatus}</span>
+          <div class="bg-surface border border-stroke rounded-2xl p-4 space-y-2">
+            <span class="text-xs sm:text-sm font-bold text-white block">Kuota API</span>
+            <div class="w-full h-2 rounded-full bg-canvas border border-stroke overflow-hidden">
+              <div class="h-full bg-[#00D67E] rounded-full transition-all" style="width: ${iaPct}%"></div>
             </div>
-            <p class="text-[11px] font-mono text-slate-300">Berita: <strong class="text-white">${newsList.length}</strong> • Inv (+50%): <strong class="text-white">${invList.length}</strong></p>
-            <p class="text-[10px] font-mono text-slate-400">Sync: ${newsSyncStr}</p>
-          </div>
+            <div class="pt-0.5">
+              <span class="text-xl font-mono font-extrabold text-[#00D67E] block leading-none">${iaPct}%</span>
+              <span class="text-[10px] font-mono font-bold text-[#00D67E] uppercase tracking-wider mt-1 block">
+                ${iaSisa > 0 ? `AMAN (${iaSisa}/${iaLimit} REQ • GROQ ${groqCalls}X)` : "QUOTA HABIS"}
+              </span>
+            </div>
+          </div>`;
+      }
 
-          <div class="bg-surface border border-stroke rounded-xl p-4 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-white">4. API & Kuota</span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${apiStatusColor}">${apiStatus}</span>
+      // Siaran Sinyal Toggle Card (Matching Image 2)
+      const siaranEl = document.getElementById("admin-siaran-card");
+      if (siaranEl) {
+        siaranEl.innerHTML = `
+          <div class="bg-surface border border-stroke rounded-2xl p-4 flex items-center justify-between gap-3">
+            <div>
+              <span class="text-sm font-bold text-white block">Siaran Sinyal</span>
+              <span class="text-xs font-mono font-bold ${isBroadcastOn ? 'text-[#00D67E]' : 'text-rose-400'} mt-0.5 block">
+                ${isBroadcastOn ? 'AKTIF (ON)' : 'DITAHAN MACRO GUARD (OFF)'}
+              </span>
             </div>
-            <p class="text-[11px] font-mono text-slate-300">IndexAlpha: <strong class="text-white">${iaSisa}/${iaLimit}</strong> • Groq: <strong class="text-white">${groqCalls}x</strong></p>
-            <p class="text-[10px] font-mono text-slate-400">Macro Quotes: ${(newsState.macro_quotes || []).length}/5 indeks</p>
+            <div class="w-14 h-8 rounded-full p-1 flex items-center transition ${isBroadcastOn ? 'bg-[#00D67E] justify-end mint-glow' : 'bg-canvas border border-stroke justify-start'}">
+              <span class="w-6 h-6 rounded-full ${isBroadcastOn ? 'bg-[#05140E]' : 'bg-slate-500'} shadow"></span>
+            </div>
           </div>`;
       }
 
@@ -1794,7 +1950,7 @@
               <h3 class="text-sm font-bold text-white">Alur Kerja Mesin BPJS</h3>
               <p class="text-[11px] text-slate-400">Scanner → AI → Bandarmologi Index Alpha</p>
             </div>
-            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-elevated text-slate-200 border border-stroke">EOD ${appState.tanggal_bursa || "-"}</span>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-elevated text-slate-200 border border-stroke">EOD ${appState.tanggal_bursa || "-"}</span>
           </div>
 
           <div class="space-y-2 text-xs font-mono">
@@ -1808,7 +1964,7 @@
             </div>
             <div class="bg-canvas border border-stroke rounded-xl p-3 flex items-center justify-between">
               <span class="text-slate-400">Tahap 3 • Macro Risk Guard</span>
-              <strong class="${appState.shock_halt ? 'text-rose-400' : 'text-emerald-400'}">${appState.shock_halt ? "AKTIF (DITAHAN)" : `AMAN (Risk ${newsState.risk_score || 3}/10)`}</strong>
+              <strong class="${appState.shock_halt ? 'text-rose-400' : 'text-[#00D67E]'}">${appState.shock_halt ? "AKTIF (DITAHAN)" : `AMAN (Risk ${newsState.risk_score || 3}/10)`}</strong>
             </div>
           </div>
 
@@ -1825,7 +1981,7 @@
                       </div>
                       <div class="flex items-center gap-2">
                         <span class="text-[10px] text-slate-300">${b.sinyal}</span>
-                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${b.status === 'OK' ? 'bg-elevated text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">${b.status}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${b.status === 'OK' ? 'bg-[#0D2B20] text-[#00D67E]' : 'bg-rose-500/15 text-rose-400'}">${b.status}</span>
                       </div>
                     </div>`).join("")}
                 </div>`
@@ -1852,7 +2008,7 @@
               <h3 class="text-sm font-bold text-white">Scalping, Investment & Berita</h3>
               <p class="text-[11px] text-slate-400">Heartbeat intraday, katalis multibagger, & kurasi berita</p>
             </div>
-            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-elevated text-slate-200 border border-stroke">${scalpState.tanggal || "-"}</span>
+            <span class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-elevated text-slate-200 border border-stroke">${scalpState.tanggal || "-"}</span>
           </div>
 
           <div class="space-y-2 text-xs font-mono">
@@ -1863,11 +2019,11 @@
               </div>
               <div class="flex items-center justify-between text-[11px]">
                 <span class="text-slate-400">Komposisi Sinyal</span>
-                <span class="text-slate-200">Hot: <strong class="text-emerald-400">${hotCount}</strong> • Ready: <strong class="text-white">${readyCount}</strong> • Watch: <strong class="text-amber-300">${watchCount}</strong></span>
+                <span class="text-slate-200">Hot: <strong class="text-[#00D67E]">${hotCount}</strong> • Ready: <strong class="text-white">${readyCount}</strong> • Watch: <strong class="text-amber-300">${watchCount}</strong></span>
               </div>
               <div class="flex items-center justify-between text-[11px]">
                 <span class="text-slate-400">Di Atas VWAP</span>
-                <strong class="text-emerald-400">${aboveVwapCount} / ${scalpList.length} emiten</strong>
+                <strong class="text-[#00D67E]">${aboveVwapCount} / ${scalpList.length} emiten</strong>
               </div>
               <div class="flex items-center justify-between text-[11px]">
                 <span class="text-slate-400">Kandidat +50%</span>
@@ -1886,8 +2042,8 @@
                 <strong class="text-white">${newsWithImg} dari ${newsList.length} artikel</strong>
               </div>
               <div class="flex items-center justify-between text-[11px]">
-                <span class="text-slate-400">Mode Kurasi</span>
-                <strong class="text-white">${telNews.ai_mode || (groqCalls > 0 ? "Groq AI + RSS" : "RSS Auto Fallback")}</strong>
+                <span class="text-slate-400">Sync Berita</span>
+                <strong class="text-white">${newsSyncStr}</strong>
               </div>
               <div class="text-[11px] pt-1 border-t border-stroke">
                 <span class="text-slate-400 block">Sumber Aktif:</span>
@@ -1910,8 +2066,8 @@
 
       if (filteredErrors.length === 0) {
         errContainer.innerHTML = `
-          <div class="bg-canvas border border-stroke rounded-xl p-6 text-center space-y-1">
-            <p class="text-xs font-bold text-emerald-400">✓ Tidak Ada Error Sistem Tercatat</p>
+          <div class="bg-canvas border border-stroke rounded-2xl p-6 text-center space-y-1">
+            <p class="text-xs font-bold text-[#00D67E]">✓ Tidak Ada Error Sistem Tercatat</p>
             <p class="text-[11px] text-slate-400">Seluruh modul berjalan normal.</p>
           </div>`;
         return;
@@ -1923,16 +2079,16 @@
           ? "bg-rose-500/15 text-rose-400 border-rose-500/40"
           : "bg-amber-500/15 text-amber-300 border-amber-500/40";
         return `
-          <div class="bg-canvas border ${isErr ? 'border-rose-500/40' : 'border-amber-500/35'} rounded-xl p-3.5 space-y-1.5 animate-card">
+          <div class="bg-canvas border ${isErr ? 'border-rose-500/40' : 'border-amber-500/35'} rounded-2xl p-3.5 space-y-1.5 animate-card">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${badgeLevel}">${err.level}</span>
-                <span class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono font-bold text-slate-200">${escapeHtmlAttr(err.modul)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${badgeLevel}">${err.level}</span>
+                <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono font-bold text-slate-200">${escapeHtmlAttr(err.modul)}</span>
               </div>
               <span class="text-[10px] font-mono text-slate-400">${escapeHtmlAttr(err.waktu_wib || "-")}</span>
             </div>
             <p class="text-xs font-bold text-white">${escapeHtmlAttr(err.pesan)}</p>
-            ${err.detail ? `<p class="text-[11px] font-mono text-slate-400 bg-surface border border-stroke rounded-lg px-2.5 py-1.5 break-all">${escapeHtmlAttr(err.detail)}</p>` : ""}
+            ${err.detail ? `<p class="text-[11px] font-mono text-slate-400 bg-surface border border-stroke rounded-xl px-2.5 py-1.5 break-all">${escapeHtmlAttr(err.detail)}</p>` : ""}
           </div>`;
       }).join("");
     }
@@ -1961,8 +2117,8 @@
         const rScore = investmentState.macro_risk_score || newsState.risk_score || 3;
         regimeEl.textContent = `${reg} • RISK ${rScore}/10`;
         regimeEl.className = (investmentState.shock_halt || newsState.shock_halt)
-          ? "self-start sm:self-center px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-500/40 shrink-0"
-          : "self-start sm:self-center px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-elevated text-slate-200 border border-stroke shrink-0";
+          ? "self-start sm:self-center px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-500/40 shrink-0"
+          : "self-start sm:self-center px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39] shrink-0";
       }
 
       if (stratEl) {
@@ -1985,14 +2141,14 @@
 
       if (investmentState.shock_halt || newsState.shock_halt) {
         container.innerHTML = `
-          <div class="md:col-span-2 bg-surface border border-rose-500/40 rounded-xl p-8 text-center space-y-2">
-            <span class="inline-block px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold">AKUMULASI DITAHAN — MACRO RISK GUARD</span>
+          <div class="md:col-span-2 bg-surface border border-rose-500/40 rounded-2xl p-8 text-center space-y-2">
+            <span class="inline-block px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold">AKUMULASI DITAHAN — MACRO RISK GUARD</span>
             <p class="text-sm font-bold text-white">Rencana Akumulasi Jangka Menengah Ditunda Sementara</p>
             <p class="text-xs text-slate-400 max-w-lg mx-auto">${newsState.ringkasan_makro || "Terdeteksi volatilitas atau tekanan makro."}</p>
           </div>`;
       } else if (filtered.length === 0) {
         container.innerHTML = `
-          <div class="md:col-span-2 bg-surface border border-stroke rounded-xl p-10 text-center space-y-2">
+          <div class="md:col-span-2 bg-surface border border-stroke rounded-2xl p-10 text-center space-y-2">
             <p class="text-sm font-bold text-slate-200">
               ${maxHargaFilter > 0 ? `Tidak Ada Kandidat Investment dengan Harga ≤ ${formatIdr(maxHargaFilter)}` : "Belum Ada Kandidat Investment (+50% / Multibagger)"}
             </p>
@@ -2001,82 +2157,68 @@
             </p>
           </div>`;
       } else {
-        container.innerHTML = filtered.map(item => {
+        container.innerHTML = filtered.map((item, idx) => {
           const isHigh = String(item.status_kelayakan || "").toUpperCase().includes("HIGH");
           const badgeKelayakan = isHigh
-            ? "bg-elevated text-emerald-400 border-stroke"
-            : "bg-elevated text-slate-300 border-stroke";
+            ? "bg-[#00D67E] text-[#05140E] border-[#00D67E]"
+            : "bg-[#0D2B20] text-[#00D67E] border-[#1B4B39]";
 
           const ret1mStr = typeof item.ret_1m_pct === "number"
-            ? `<span class="${item.ret_1m_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-bold">${item.ret_1m_pct >= 0 ? '+' : ''}${item.ret_1m_pct}%</span>`
+            ? `<span class="${item.ret_1m_pct >= 0 ? 'text-[#00D67E]' : 'text-rose-400'} font-bold">${item.ret_1m_pct >= 0 ? '+' : ''}${item.ret_1m_pct}%</span>`
             : `<span class="text-slate-400">-</span>`;
           const ret3mStr = typeof item.ret_3m_pct === "number"
-            ? `<span class="${item.ret_3m_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-bold">${item.ret_3m_pct >= 0 ? '+' : ''}${item.ret_3m_pct}%</span>`
+            ? `<span class="${item.ret_3m_pct >= 0 ? 'text-[#00D67E]' : 'text-rose-400'} font-bold">${item.ret_3m_pct >= 0 ? '+' : ''}${item.ret_3m_pct}%</span>`
             : `<span class="text-slate-400">-</span>`;
 
+          const chartHtml = buatChartSinyalSVG(`inv_${item.ticker}_${idx}`, {
+            ticker: item.ticker,
+            price: item.harga_close,
+            pct: Number(item.ret_3m_pct ?? item.persen_naik ?? 5),
+            tone: "mint"
+          });
+
           return `
-            <article class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-4 animate-card flex flex-col justify-between">
+            <article class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3.5 animate-card flex flex-col justify-between">
               <div class="space-y-3.5">
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <h3 class="text-xl font-extrabold font-mono text-white tracking-tight">${item.ticker}</h3>
-                      <span class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono font-bold text-white">SKOR ${item.skor_multibagger || 75}/100</span>
-                      <span class="px-2 py-0.5 rounded bg-canvas border border-stroke text-[10px] font-mono text-slate-300">${escapeHtmlAttr(item.label_pilar || "Katalis Korporasi")}</span>
+                <div class="flex items-start justify-between gap-2.5">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="h-10 w-10 shrink-0 rounded-xl bg-white text-[#080D0B] font-mono font-extrabold text-xs flex items-center justify-center shadow-sm">
+                      ${escapeHtmlAttr(item.ticker)}
                     </div>
-                    <p class="text-[10px] font-mono text-slate-400 mt-1.5">
-                      Call: <strong class="text-white">${item.tanggal_call || investmentState.tanggal_bursa || "-"}</strong> • ${item.jam_call || "-"} • Horizon: <strong class="text-slate-200">${escapeHtmlAttr(item.horizon_estimasi || "2 - 6 Bulan")}</strong>
-                    </p>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <h3 class="text-lg font-extrabold font-mono text-white tracking-tight">${item.ticker}</h3>
+                        <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono font-bold text-[#00D67E]">SKOR ${item.skor_multibagger || 75}/100</span>
+                      </div>
+                      <p class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtmlAttr(item.label_pilar || "Katalis Korporasi")} • ${escapeHtmlAttr(item.horizon_estimasi || "2 - 6 Bulan")}</p>
+                    </div>
                   </div>
-                  <span class="px-2.5 py-1 text-[10px] font-mono font-bold rounded-lg border shrink-0 ${badgeKelayakan}">${escapeHtmlAttr(item.status_kelayakan || "ACCUMULATE WATCH")}</span>
+                  <span class="px-3 py-1 text-[10px] font-mono font-extrabold rounded-lg border shrink-0 ${badgeKelayakan}">${isHigh ? "BUY +50%" : "ACCUMULATE"}</span>
                 </div>
+
+                ${chartHtml}
 
                 <div class="grid grid-cols-3 gap-2 text-xs font-mono">
                   <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                    <span class="text-[10px] text-slate-400 block">Harga Acuan</span>
-                    <strong class="text-white text-sm block mt-0.5">${formatIdr(item.harga_close)}</strong>
-                    <span class="text-[10px] ${Number(item.persen_naik || 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${Number(item.persen_naik || 0) >= 0 ? '+' : ''}${item.persen_naik || 0}%</span>
+                    <span class="text-[10px] text-slate-400 block">Akumulasi</span>
+                    <strong class="text-white text-xs block mt-0.5">${formatIdr(item.area_akumulasi_max || item.harga_close)}</strong>
+                    <span class="text-[9px] text-slate-400">Close ${formatIdr(item.harga_close)}</span>
                   </div>
-                  <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                    <span class="text-[10px] text-slate-400 block">Tren 1B / 3B</span>
-                    <span class="text-xs block mt-1">1B: ${ret1mStr}</span>
-                    <span class="text-xs block mt-0.5">3B: ${ret3mStr}</span>
+                  <div class="bg-[#0D2B20] border border-[#184E3A] rounded-xl p-2.5">
+                    <span class="text-[10px] text-slate-300 block">Target +50%</span>
+                    <strong class="text-[#00E58B] text-xs block mt-0.5">${formatIdr(item.target_tp_50)}</strong>
+                    <span class="text-[9px] text-[#00D67E]/80">+25%: ${formatIdr(item.target_tp_25)}</span>
                   </div>
-                  <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                    <span class="text-[10px] text-slate-400 block">Status EPS</span>
-                    <strong class="text-slate-200 text-[11px] leading-snug block mt-1">${escapeHtmlAttr(item.eps_status || "Pantau EPS")}</strong>
-                    ${typeof item.per_ttm === "number" ? `<span class="text-[10px] text-slate-400">PER: ${item.per_ttm}x</span>` : ""}
-                  </div>
-                </div>
-
-                <div class="bg-canvas border border-stroke rounded-xl p-3 space-y-2">
-                  <div class="flex items-center justify-between text-[11px] font-mono">
-                    <span class="text-slate-400 font-semibold">Area Akumulasi:</span>
-                    <strong class="text-white">${formatIdr(item.area_akumulasi_min)} – ${formatIdr(item.area_akumulasi_max)}</strong>
-                  </div>
-                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-                    <div class="bg-surface border border-stroke rounded-lg p-2">
-                      <span class="text-[9px] text-slate-400 block">Target +25%</span>
-                      <strong class="text-emerald-400 text-xs">${formatIdr(item.target_tp_25)}</strong>
-                    </div>
-                    <div class="bg-surface border border-stroke rounded-lg p-2">
-                      <span class="text-[9px] text-slate-400 block">Target +50%</span>
-                      <strong class="text-emerald-400 text-xs">${formatIdr(item.target_tp_50)}</strong>
-                    </div>
-                    <div class="bg-surface border border-stroke rounded-lg p-2">
-                      <span class="text-[9px] text-slate-400 block">Multibagger</span>
-                      <strong class="text-emerald-400 text-xs">${formatIdr(item.target_multibagger)}</strong>
-                    </div>
-                    <div class="bg-surface border border-stroke rounded-lg p-2">
-                      <span class="text-[9px] text-slate-400 block">Invalidasi SL</span>
-                      <strong class="text-rose-400 text-xs">${formatIdr(item.batas_invalidasi_sl)}</strong>
-                    </div>
+                  <div class="bg-[#2B1218] border border-[#4C1D28] rounded-xl p-2.5">
+                    <span class="text-[10px] text-slate-300 block">Cut Loss SL</span>
+                    <strong class="text-rose-400 text-xs block mt-0.5">${formatIdr(item.batas_invalidasi_sl)}</strong>
+                    <span class="text-[9px] text-rose-300/80">1B ${ret1mStr} • 3B ${ret3mStr}</span>
                   </div>
                 </div>
 
                 <div class="bg-canvas border border-stroke px-3.5 py-3 rounded-xl space-y-1.5">
                   <div>
-                    <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold block">Katalis Korporasi</span>
+                    <span class="text-[10px] font-mono uppercase tracking-wider text-[#00D67E] font-bold block">Katalis Korporasi</span>
                     <p class="text-xs text-slate-200 leading-relaxed">${item.katalis_korporasi || "-"}</p>
                   </div>
                   <div class="pt-1 border-t border-stroke">
@@ -2087,13 +2229,13 @@
               </div>
 
               <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-stroke text-xs">
-                <button onclick="salinPlanInvestment('${item.ticker}')" class="bg-elevated hover:bg-stroke border border-stroke text-slate-200 font-semibold px-3.5 py-1.5 rounded-xl transition">
+                <button onclick="salinPlanInvestment('${item.ticker}')" class="bg-elevated hover:bg-stroke border border-stroke text-slate-200 font-semibold px-3.5 py-1.5 rounded-full transition">
                   Salin Plan
                 </button>
                 <div class="flex items-center gap-2.5 font-mono text-[11px]">
-                  <a href="https://www.tradingview.com/chart/?symbol=IDX:${item.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-white hover:underline">TradingView ↗</a>
+                  <a href="https://www.tradingview.com/chart/?symbol=IDX:${item.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-[#00D67E] hover:underline">TradingView ↗</a>
                   <span class="text-slate-600">|</span>
-                  <a href="https://stockbit.com/symbol/${item.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-white hover:underline">Stockbit ↗</a>
+                  <a href="https://stockbit.com/symbol/${item.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-[#00D67E] hover:underline">Stockbit ↗</a>
                 </div>
               </div>
             </article>`;
@@ -2121,7 +2263,7 @@
                     </div>
                     <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1 border-t border-stroke">
                       <span>${escapeHtmlAttr(n.sumber || "Berita")} • ${escapeHtmlAttr(n.waktu || "")}</span>
-                      ${n.link ? `<a href="${escapeHtmlAttr(n.link)}" target="_blank" rel="noopener" class="text-slate-200 hover:underline">Sumber ↗</a>` : ""}
+                      ${n.link ? `<a href="${escapeHtmlAttr(n.link)}" target="_blank" rel="noopener" class="text-[#00D67E] hover:underline">Sumber ↗</a>` : ""}
                     </div>
                   </div>`).join("")}
               </div>`
@@ -2149,12 +2291,12 @@
     }
 
     function buatBannerFallbackBerita(isShock, isPos, sumberText, hiddenAwal = false) {
-      const accentColor = isShock ? "text-rose-400" : isPos ? "text-emerald-400" : "text-slate-300";
+      const accentColor = isShock ? "text-rose-400" : isPos ? "text-[#00D67E]" : "text-slate-300";
       const labelKategori = isShock ? "MARKET RISK ALERT" : isPos ? "BULLISH CATALYST" : "MARKET BRIEF";
       const iconSvg = isShock
         ? `<svg class="w-7 h-7 text-rose-400/80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/></svg>`
         : isPos
-        ? `<svg class="w-7 h-7 text-emerald-400/80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>`
+        ? `<svg class="w-7 h-7 text-[#00D67E]/80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>`
         : `<svg class="w-7 h-7 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"/></svg>`;
 
       return `
@@ -2173,11 +2315,11 @@
       strip.innerHTML = quotes.map(q => {
         const up = q.change_pct >= 0;
         return `
-          <div class="shrink-0 bg-surface border border-stroke rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3">
-            <span class="text-[11px] font-semibold text-slate-300">${q.name}</span>
-            <div class="flex items-center gap-2 font-mono">
+          <div class="shrink-0 bg-surface border border-stroke rounded-xl px-3.5 py-2 flex items-center justify-between gap-2.5">
+            <span class="text-[11px] font-bold text-slate-300 uppercase">${q.name}</span>
+            <div class="flex items-center gap-1.5 font-mono">
               <span class="text-xs font-bold text-white">${Number(q.price).toLocaleString("id-ID")}</span>
-              <span class="text-[11px] font-bold ${up ? 'text-emerald-400' : 'text-rose-400'}">${up ? '+' : ''}${q.change_pct}%</span>
+              <span class="text-[11px] font-bold ${up ? 'text-[#00D67E]' : 'text-rose-400'}">(${up ? '+' : ''}${q.change_pct}%)</span>
             </div>
           </div>`;
       }).join("");
@@ -2186,14 +2328,21 @@
       const badgeRisk = document.getElementById("badge-risk");
       badgeRisk.textContent = `Risk ${score}/10`;
       badgeRisk.className = score >= 8
-        ? "ml-1 px-1.5 py-0.2 rounded bg-rose-500/20 text-[10px] font-mono text-rose-400 border border-rose-500/40"
-        : "ml-1 px-1.5 py-0.2 rounded bg-elevated text-[10px] font-mono text-slate-300 border border-stroke";
+        ? "ml-1 px-1.5 py-0.2 rounded-full bg-rose-500/20 text-[10px] font-mono text-rose-400 border border-rose-500/40"
+        : "ml-1 px-1.5 py-0.2 rounded-full bg-elevated text-[10px] font-mono text-slate-300 border border-stroke";
+
+      const bellDot = document.getElementById("header-bell-dot");
+      if (bellDot) {
+        bellDot.className = score >= 7 || newsState.shock_halt
+          ? "absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 animate-ping"
+          : "absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#00D67E]";
+      }
 
       const regimeBadge = document.getElementById("news-regime-badge");
       regimeBadge.textContent = `${newsState.regime || "NORMAL"} • RISK ${score}/10`;
       regimeBadge.className = newsState.shock_halt
-        ? "px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-500/40"
-        : "px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold bg-elevated text-slate-200 border border-stroke";
+        ? "px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-500/40"
+        : "px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39]";
 
       document.getElementById("news-headline-utama").textContent = newsState.headline_utama || "-";
       document.getElementById("news-ringkasan-makro").textContent = newsState.ringkasan_makro || "-";
@@ -2202,26 +2351,26 @@
       const sideBadge = document.getElementById("sidebar-risk-badge");
       sideBadge.textContent = `RISK ${score}/10`;
       sideBadge.className = score >= 8
-        ? "text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/40"
-        : "text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-elevated text-slate-200 border border-stroke";
+        ? "text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/40"
+        : "text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-elevated text-[#00D67E] border border-stroke";
 
       const banner = document.getElementById("macro-guard-banner");
       if (newsState.shock_halt || appState.shock_halt) {
         banner.classList.remove("hidden");
-        banner.className = "bg-rose-950/35 border border-rose-500/50 rounded-xl p-4 sm:p-5 space-y-1.5 animate-card";
+        banner.className = "bg-rose-950/35 border border-rose-500/50 rounded-2xl p-4 sm:p-5 space-y-1.5 animate-card";
         banner.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-mono font-extrabold text-rose-400 uppercase tracking-wider">⚠ MACRO RISK GUARD — SINYAL DITAHAN</span>
-            <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300">RISK ${score}/10</span>
+            <span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300">RISK ${score}/10</span>
           </div>
           <p class="text-sm font-bold text-white">${newsState.headline_utama || appState.shock_headline}</p>
           <p class="text-xs text-slate-300 leading-relaxed">${newsState.ringkasan_makro || appState.shock_reason}</p>
         `;
       } else if (newsState.regime === "BULLISH_CATALYST") {
         banner.classList.remove("hidden");
-        banner.className = "bg-surface border border-stroke rounded-xl p-4 space-y-1 animate-card";
+        banner.className = "bg-surface border border-[#1B4B39] rounded-2xl p-4 space-y-1 animate-card";
         banner.innerHTML = `
-          <span class="text-[11px] font-mono font-bold text-emerald-400 uppercase">KATALIS MAKRO POSITIF</span>
+          <span class="text-[11px] font-mono font-bold text-[#00D67E] uppercase">KATALIS MAKRO POSITIF</span>
           <p class="text-xs font-semibold text-white">${newsState.headline_utama}</p>
         `;
       } else {
@@ -2231,7 +2380,7 @@
       const newsContainer = document.getElementById("container-berita");
       const beritaList = newsState.berita_valid || [];
       if (beritaList.length === 0) {
-        newsContainer.innerHTML = `<div class="md:col-span-2 bg-surface border border-stroke rounded-xl p-8 text-center text-xs text-slate-400">Belum ada berita valid yang dikurasi hari ini.</div>`;
+        newsContainer.innerHTML = `<div class="md:col-span-2 bg-surface border border-stroke rounded-2xl p-8 text-center text-xs text-slate-400">Belum ada berita valid yang dikurasi hari ini.</div>`;
         return;
       }
 
@@ -2241,7 +2390,7 @@
         const tagStyle = isShock
           ? "bg-canvas/90 text-rose-400 border-rose-500/40"
           : isPos
-          ? "bg-canvas/90 text-emerald-400 border-emerald-500/40"
+          ? "bg-canvas/90 text-[#00D67E] border-[#00D67E]/40"
           : "bg-canvas/90 text-slate-300 border-stroke";
 
         const sumberText = b.sumber || "Media Finansial";
@@ -2259,15 +2408,15 @@
           : buatBannerFallbackBerita(isShock, isPos, sumberText, false);
 
         return `
-          <article class="group bg-surface border border-stroke rounded-xl overflow-hidden flex flex-col justify-between animate-card">
+          <article class="group bg-surface border border-stroke rounded-2xl overflow-hidden flex flex-col justify-between animate-card">
             <div>
               <div class="relative h-44 w-full bg-canvas border-b border-stroke overflow-hidden">
                 ${mediaHeaderHtml}
                 <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-canvas/90 via-canvas/35 to-transparent"></div>
-                <span class="absolute top-3 right-3 px-2.5 py-0.5 text-[10px] font-mono font-bold rounded-md border backdrop-blur-sm ${tagStyle}">
+                <span class="absolute top-3 right-3 px-2.5 py-0.5 text-[10px] font-mono font-bold rounded-full border backdrop-blur-sm ${tagStyle}">
                   ${b.dampak || "NETRAL"}
                 </span>
-                <span class="absolute bottom-2.5 left-3.5 px-2 py-0.5 rounded bg-canvas/85 border border-stroke text-[10px] font-mono font-semibold text-slate-200">
+                <span class="absolute bottom-2.5 left-3.5 px-2.5 py-0.5 rounded-full bg-canvas/85 border border-stroke text-[10px] font-mono font-semibold text-slate-200">
                   ${escapeHtmlAttr(sumberText)}
                 </span>
               </div>
@@ -2280,7 +2429,7 @@
 
             <div class="px-4 sm:px-5 pb-4 pt-2.5 border-t border-stroke flex items-center justify-between gap-2">
               <span class="text-[10px] font-mono text-slate-400 truncate">${b.waktu || "Terkini"}</span>
-              <a href="${escapeHtmlAttr(b.link)}" target="_blank" rel="noopener" class="text-[11px] font-mono font-semibold text-slate-200 hover:underline shrink-0">Baca Sumber ↗</a>
+              <a href="${escapeHtmlAttr(b.link)}" target="_blank" rel="noopener" class="text-[11px] font-mono font-semibold text-[#00D67E] hover:underline shrink-0">Baca Sumber ↗</a>
             </div>
           </article>`;
       }).join("");
@@ -2296,11 +2445,11 @@
       const statValid = document.getElementById("stat-valid");
       if (isHalted) {
         statValid.textContent = "HALT";
-        statValid.className = "text-xl sm:text-2xl font-mono font-bold text-rose-400";
+        statValid.className = "text-lg sm:text-2xl font-mono font-bold text-rose-400";
         document.getElementById("stat-valid-sub").textContent = "Risk Guard";
       } else {
         statValid.textContent = validCount;
-        statValid.className = "text-xl sm:text-2xl font-mono font-bold text-emerald-400";
+        statValid.className = "text-lg sm:text-2xl font-mono font-bold text-[#00D67E]";
         document.getElementById("stat-valid-sub").textContent = "Siap 09:00";
       }
 
@@ -2320,13 +2469,12 @@
 
       if (isHalted || riskScore >= 7) {
         box.innerHTML = `
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-xs font-bold text-white uppercase tracking-wider">Rekomendasi Utama Scalping</span>
-            <span class="px-2.5 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/40 text-[10px] font-mono font-bold text-rose-400">STANDBY • RISK ${riskScore}/10</span>
-          </div>
-          <div class="bg-canvas border border-stroke rounded-xl p-4 text-center space-y-1">
-            <p class="text-xs font-bold text-slate-200">Rekomendasi Utama Dikosongkan Sementara</p>
-            <p class="text-[11px] text-slate-400">Risiko makro level ${riskScore}/10.</p>
+          <div class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-extrabold text-white uppercase tracking-wider">Rekomendasi Utama Scalping</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-[10px] font-mono font-bold text-rose-400">STANDBY • RISK ${riskScore}/10</span>
+            </div>
+            <p class="text-xs text-slate-400">Rekomendasi utama dikosongkan sementara karena risiko makro level ${riskScore}/10.</p>
           </div>`;
         return;
       }
@@ -2338,17 +2486,7 @@
         .slice(0, 2);
 
       if (candidates.length === 0) {
-        box.innerHTML = `
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-xs font-bold text-white uppercase tracking-wider">Rekomendasi Utama Scalping</span>
-            <span class="px-2.5 py-0.5 rounded-md bg-elevated border border-stroke text-[10px] font-mono font-semibold text-slate-400">0 LAYAK</span>
-          </div>
-          <div class="bg-canvas border border-stroke rounded-xl p-4 text-center space-y-1">
-            <p class="text-xs font-bold text-slate-200">Belum Ada Setup Scalping dengan Skor ≥ 75</p>
-            <p class="text-[11px] text-slate-400">
-              ${maxHargaFilter > 0 ? `Pada batas ≤ ${formatIdr(maxHargaFilter)}, belum` : "Belum"} ada emiten intraday yang memenuhi standar kelayakan tinggi.
-            </p>
-          </div>`;
+        box.innerHTML = "";
         return;
       }
 
@@ -2356,48 +2494,61 @@
       const callTime = scalpState.updated_wib && scalpState.updated_wib !== "-" ? scalpState.updated_wib : "-";
 
       box.innerHTML = `
-        <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-end justify-between px-1">
           <div>
-            <span class="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">Rekomendasi Utama Scalping</span>
-            <p class="text-[11px] text-slate-400">Maksimal 2 pilihan terbaik (Skor ≥ 75/100 & winrate teruji).</p>
+            <h3 class="text-base font-extrabold text-white">Rekomendasi Utama Scalping</h3>
+            <p class="text-xs text-slate-400">Setup Intraday Skor ≥ 75/100</p>
           </div>
-          <span class="px-2.5 py-1 rounded-lg bg-elevated border border-stroke text-[10px] font-mono font-bold text-slate-200">
+          <span class="px-2.5 py-0.5 rounded-full bg-[#0D2B20] border border-[#1B4B39] text-[10px] font-mono font-bold text-[#00D67E]">
             ${candidates.length} PILIHAN
           </span>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          ${candidates.map(({ item: s, eval: ev }) => {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${candidates.map(({ item: s, eval: ev }, idx) => {
             const wrLabel = ev.wrStat.hasHistory
               ? `WR ${ev.wrStat.winrate}% (${ev.wrStat.tp}/${ev.wrStat.total})`
-              : "Skor Tinggi";
+              : `Skor ${ev.skor}/100`;
             const itemCallDate = s.tanggal_call || callDate;
             const itemCallTime = s.jam_call || callTime;
+            const chartHtml = buatChartSinyalSVG(`scalp_rec_${s.ticker}_${idx}`, {
+              ticker: s.ticker,
+              price: s.harga_sekarang,
+              pct: Number(s.lonjakan_5m || s.persen_harian || 2),
+              tone: "mint",
+              compact: true
+            });
             return `
-              <div class="bg-canvas border border-stroke rounded-xl p-4 space-y-3 animate-card">
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="text-lg font-extrabold font-mono text-white">${s.ticker}</span>
-                      <span class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono font-bold text-white">SKOR ${ev.skor}/100</span>
-                      <span class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono text-slate-300">${wrLabel}</span>
+              <div class="bg-surface border border-[#1E4A39] rounded-2xl p-4 space-y-3 animate-card">
+                <div class="flex items-start justify-between gap-2.5">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="h-10 w-10 shrink-0 rounded-xl bg-white text-[#080D0B] font-mono font-extrabold text-xs flex items-center justify-center">
+                      ${escapeHtmlAttr(s.ticker)}
                     </div>
-                    <p class="text-[10px] font-mono text-slate-400 mt-1">Call: <strong class="text-white">${itemCallDate}</strong> • ${itemCallTime} • Vol ${s.lonjakan_volume}x</p>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-lg font-extrabold font-mono text-white">${s.ticker}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono text-[#00D67E]">${wrLabel}</span>
+                      </div>
+                      <p class="text-[11px] font-mono text-slate-400 truncate">${itemCallDate} • ${itemCallTime} • Vol ${s.lonjakan_volume}x</p>
+                    </div>
                   </div>
-                  <button onclick="salinSinyalScalping('${s.ticker}')" class="bg-elevated hover:bg-stroke border border-stroke text-slate-200 text-[10px] font-semibold px-2.5 py-1 rounded-lg shrink-0">Salin</button>
+                  <span class="px-3 py-1 rounded-lg bg-[#00D67E] text-[#05140E] text-[11px] font-mono font-extrabold shrink-0">BUY</span>
                 </div>
 
-                <div class="grid grid-cols-3 gap-2 text-xs font-mono">
-                  <div class="bg-surface border border-stroke rounded-lg p-2">
-                    <span class="text-[9px] text-slate-400 block">Max Beli</span>
-                    <strong class="text-white text-xs">${formatIdr(s.area_beli_max)}</strong>
+                ${chartHtml}
+
+                <div class="grid grid-cols-3 gap-2 text-xs font-mono items-end">
+                  <div>
+                    <span class="text-[11px] text-slate-400 block">Entry</span>
+                    <strong class="text-white text-sm font-extrabold block mt-0.5">${formatIdr(s.area_beli_max)}</strong>
                   </div>
-                  <div class="bg-surface border border-stroke rounded-lg p-2">
-                    <span class="text-[9px] text-slate-400 block">Target TP1</span>
-                    <strong class="text-emerald-400 text-xs">${formatIdr(s.target_tp1)}</strong>
+                  <div>
+                    <span class="text-[11px] text-slate-400 block mb-1">Target TP</span>
+                    <span class="inline-block w-full text-center bg-[#0D2B20] border border-[#184E3A] text-[#00E58B] font-bold py-1 px-2 rounded-lg text-xs">${formatIdr(s.target_tp1)}</span>
                   </div>
-                  <div class="bg-surface border border-stroke rounded-lg p-2">
-                    <span class="text-[9px] text-slate-400 block">Cut Loss</span>
-                    <strong class="text-rose-400 text-xs">${formatIdr(s.cut_loss)}</strong>
+                  <div>
+                    <span class="text-[11px] text-slate-400 block mb-1">Cut Loss SL</span>
+                    <span class="inline-block w-full text-center bg-[#2B1218] border border-[#4C1D28] text-rose-400 font-bold py-1 px-2 rounded-lg text-xs">${formatIdr(s.cut_loss)}</span>
                   </div>
                 </div>
               </div>`;
@@ -2420,8 +2571,8 @@
       if (badgeSession) {
         badgeSession.textContent = scalpState.session_label || "MENUNGGU SESI BURSA";
         badgeSession.className = isLive
-          ? "px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-elevated text-emerald-400 border border-stroke"
-          : "px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-elevated text-amber-300 border border-stroke";
+          ? "px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39]"
+          : "px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-elevated text-amber-300 border border-stroke";
       }
 
       if (badgePill) {
@@ -2430,13 +2581,13 @@
 
       if (navDot) {
         navDot.className = isLive
-          ? "h-2 w-2 rounded-full bg-emerald-400 animate-pulse"
+          ? "h-2 w-2 rounded-full bg-[#00D67E] animate-pulse"
           : "h-2 w-2 rounded-full bg-amber-400";
       }
 
       if (liveDot) {
         liveDot.className = isLive
-          ? "h-2.5 w-2.5 rounded-full bg-emerald-400 animate-ping"
+          ? "h-2.5 w-2.5 rounded-full bg-[#00D67E] animate-ping"
           : "h-2.5 w-2.5 rounded-full bg-amber-400";
       }
 
@@ -2464,7 +2615,7 @@
 
       if (list.length === 0) {
         container.innerHTML = `
-          <div class="md:col-span-2 bg-surface border border-stroke rounded-xl p-10 text-center space-y-2">
+          <div class="md:col-span-2 bg-surface border border-stroke rounded-2xl p-10 text-center space-y-2">
             <p class="text-sm font-bold text-slate-200">
               ${maxHargaFilter > 0 ? `Tidak Ada Sinyal Scalping dengan Harga ≤ ${formatIdr(maxHargaFilter)}` : "Belum Ada Lonjakan Intraday Terdeteksi"}
             </p>
@@ -2475,68 +2626,64 @@
         return;
       }
 
-      container.innerHTML = list.map(s => {
+      container.innerHTML = list.map((s, idx) => {
         const isHot = s.status_scalp === "HOT BREAKOUT";
         const isReady = s.status_scalp === "SCALP READY";
         const badgeStyle = isHot
-          ? "bg-elevated text-emerald-400 border-stroke"
+          ? "bg-[#00D67E] text-[#05140E] border-[#00D67E]"
           : isReady
-          ? "bg-elevated text-white border-stroke"
+          ? "bg-[#0D2B20] text-[#00D67E] border-[#1B4B39]"
           : "bg-elevated text-amber-300 border-stroke";
 
         const harga = s.harga_sekarang || 1;
         const itemCallDate = s.tanggal_call || callDate;
         const itemCallTime = s.jam_call || callTime;
         const ev = evaluasiKelayakanScalp(s);
-        const wrText = ev.wrStat.hasHistory ? `WR ${ev.wrStat.winrate}% (${ev.wrStat.tp}/${ev.wrStat.total})` : "Baru";
+
+        const chartHtml = buatChartSinyalSVG(`scalp_${s.ticker}_${idx}`, {
+          ticker: s.ticker,
+          price: harga,
+          pct: Number(s.lonjakan_5m || s.persen_harian || 1.5),
+          tone: isHot || isReady ? "mint" : "amber"
+        });
 
         return `
-          <article class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-3.5 animate-card">
-            <div class="flex justify-between items-start gap-2">
-              <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <h3 class="text-xl font-extrabold font-mono text-white tracking-tight">${s.ticker}</h3>
-                  <span class="text-xs font-mono font-bold ${s.persen_harian >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${s.persen_harian >= 0 ? '+' : ''}${s.persen_harian}%</span>
-                  <span class="text-[11px] font-mono text-slate-400">Val Rp ${s.nilai_transaksi_miliar}M</span>
+          <article class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3.5 animate-card">
+            <div class="flex justify-between items-start gap-2.5">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="h-10 w-10 shrink-0 rounded-xl bg-white text-[#080D0B] font-mono font-extrabold text-xs flex items-center justify-center shadow-sm">
+                  ${escapeHtmlAttr(s.ticker)}
                 </div>
-                <div class="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-canvas border border-stroke text-[10px] font-mono text-slate-300">
-                    Call: <strong class="text-white">${itemCallDate}</strong> • ${itemCallTime}
-                  </span>
-                  <span class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono font-semibold text-slate-200">
-                    Skor ${ev.skor}/100 • ${wrText}
-                  </span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-lg font-extrabold font-mono text-white tracking-tight">${s.ticker}</h3>
+                    <span class="text-xs font-mono font-bold ${s.persen_harian >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${s.persen_harian >= 0 ? '+' : ''}${s.persen_harian}%</span>
+                  </div>
+                  <p class="text-[11px] font-mono text-slate-400 truncate">
+                    5m: +${s.lonjakan_5m}% • Vol ${s.lonjakan_volume}x • VWAP ${s.vwap}
+                  </p>
                 </div>
-                <p class="text-[11px] font-mono text-slate-400 mt-1.5">
-                  5m: <span class="text-emerald-400 font-bold">+${s.lonjakan_5m}%</span>
-                  <span class="text-slate-600 mx-1">•</span>
-                  15m: <span class="text-slate-200 font-bold">${s.lonjakan_15m >= 0 ? '+' : ''}${s.lonjakan_15m}%</span>
-                  <span class="text-slate-600 mx-1">•</span>
-                  Vol: <span class="text-white font-bold">${s.lonjakan_volume}x</span>
-                  <span class="text-slate-600 mx-1">•</span>
-                  VWAP: <span class="${s.above_vwap ? 'text-emerald-400' : 'text-amber-300'} font-bold">${s.vwap}</span>
-                </p>
               </div>
-              <span class="px-2.5 py-1 text-[10px] font-mono font-bold rounded-lg border shrink-0 ${badgeStyle}">${s.status_scalp}</span>
+              <span class="px-3 py-1 text-[10px] font-mono font-extrabold rounded-lg border shrink-0 ${badgeStyle}">${isHot ? "BUY HOT" : s.status_scalp}</span>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-              <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                <span class="text-[10px] text-slate-400 block">Max Beli</span>
-                <strong class="text-white text-xs block mt-0.5">${formatIdr(s.area_beli_max)}</strong>
-                <span class="text-[9px] text-slate-500">Harga ${formatIdr(harga)}</span>
+            ${chartHtml}
+
+            <div class="grid grid-cols-3 gap-2 text-xs font-mono items-end">
+              <div>
+                <span class="text-[11px] text-slate-400 block">Entry (Max)</span>
+                <strong class="text-white text-sm font-extrabold block mt-0.5">${formatIdr(s.area_beli_max)}</strong>
+                <span class="text-[9px] text-slate-500">Last ${formatIdr(harga)}</span>
               </div>
-              <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                <span class="text-[10px] text-slate-400 block">TP1 (+1.5%)</span>
-                <strong class="text-emerald-400 text-xs block mt-0.5">${formatIdr(s.target_tp1)}</strong>
+              <div>
+                <span class="text-[11px] text-slate-400 block mb-1">Target TP</span>
+                <span class="inline-block w-full text-center bg-[#0D2B20] border border-[#184E3A] text-[#00E58B] font-bold py-1.5 px-2 rounded-lg text-xs">${formatIdr(s.target_tp1)}</span>
+                <span class="text-[9px] text-slate-400 block text-center mt-0.5">TP2: ${formatIdr(s.target_tp2)}</span>
               </div>
-              <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                <span class="text-[10px] text-slate-400 block">TP2 (+2.5%)</span>
-                <strong class="text-emerald-400 text-xs block mt-0.5">${formatIdr(s.target_tp2)}</strong>
-              </div>
-              <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                <span class="text-[10px] text-slate-400 block">Cut Loss</span>
-                <strong class="text-rose-400 text-xs block mt-0.5">${formatIdr(s.cut_loss)}</strong>
+              <div>
+                <span class="text-[11px] text-slate-400 block mb-1">Cut Loss SL</span>
+                <span class="inline-block w-full text-center bg-[#2B1218] border border-[#4C1D28] text-rose-400 font-bold py-1.5 px-2 rounded-lg text-xs">${formatIdr(s.cut_loss)}</span>
+                <span class="text-[9px] text-slate-400 block text-center mt-0.5">Skor ${ev.skor}/100</span>
               </div>
             </div>
 
@@ -2545,13 +2692,16 @@
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stroke text-xs">
-              <button onclick="salinSinyalScalping('${s.ticker}')" class="bg-elevated hover:bg-stroke border border-stroke text-slate-200 font-semibold px-3.5 py-1.5 rounded-xl transition">
-                Salin Sinyal
-              </button>
+              <div class="flex items-center gap-2">
+                <button onclick="salinSinyalScalping('${s.ticker}')" class="bg-elevated hover:bg-stroke border border-stroke text-slate-200 font-semibold px-3.5 py-1.5 rounded-full transition">
+                  Salin Sinyal
+                </button>
+                <span class="text-[10px] font-mono text-slate-500">${itemCallDate} • ${itemCallTime}</span>
+              </div>
               <div class="flex items-center gap-2.5 font-mono text-[11px]">
-                <a href="https://www.tradingview.com/chart/?symbol=IDX:${s.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-white hover:underline">TradingView ↗</a>
+                <a href="https://www.tradingview.com/chart/?symbol=IDX:${s.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-[#00D67E] hover:underline">TradingView ↗</a>
                 <span class="text-slate-600">|</span>
-                <a href="https://stockbit.com/symbol/${s.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-white hover:underline">Stockbit ↗</a>
+                <a href="https://stockbit.com/symbol/${s.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-[#00D67E] hover:underline">Stockbit ↗</a>
               </div>
             </div>
           </article>`;
@@ -2685,7 +2835,7 @@
 
       if (filtered.length === 0) {
         container.innerHTML = `
-          <div class="md:col-span-2 bg-surface border border-stroke rounded-xl p-10 text-center space-y-2">
+          <div class="md:col-span-2 bg-surface border border-stroke rounded-2xl p-10 text-center space-y-2">
             <p class="text-sm font-bold text-slate-200">Belum Ada Riwayat Call Signal</p>
             <p class="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
               Riwayat call beserta status TP / SL akan tampil di sini.
@@ -2698,25 +2848,29 @@
         const isTp = item.status_kategori === "TP";
         const isSl = item.status_kategori === "SL";
         const badgeClass = isTp
-          ? "bg-elevated text-emerald-400 border-stroke"
+          ? "bg-[#0D2B20] text-[#00D67E] border-[#1B4B39]"
           : isSl
           ? "bg-rose-500/15 text-rose-400 border-rose-500/40"
           : "bg-elevated text-slate-300 border-stroke";
 
         return `
-          <article class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-3 animate-card">
+          <article class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3 animate-card">
             <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <h3 class="text-lg font-extrabold font-mono text-white">${item.ticker}</h3>
-                  <span class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono text-slate-300">${item.strategi}</span>
-                  <span class="px-2 py-0.5 rounded bg-canvas border border-stroke text-[10px] font-mono text-slate-400">${item.sinyal}</span>
+              <div class="flex items-center gap-3">
+                <div class="h-9 w-9 shrink-0 rounded-xl bg-white text-[#080D0B] font-mono font-extrabold text-[11px] flex items-center justify-center">
+                  ${escapeHtmlAttr(item.ticker)}
                 </div>
-                <p class="text-[11px] font-mono text-slate-400 mt-1">
-                  Call: <strong class="text-white">${item.tanggal_call}</strong> • ${item.jam_call}
-                </p>
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-base font-extrabold font-mono text-white">${item.ticker}</h3>
+                    <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono text-slate-300">${item.strategi}</span>
+                  </div>
+                  <p class="text-[11px] font-mono text-slate-400 mt-0.5">
+                    Call: <strong class="text-white">${item.tanggal_call}</strong> • ${item.jam_call}
+                  </p>
+                </div>
               </div>
-              <span class="px-2.5 py-1 text-[10px] font-mono font-bold rounded-lg border shrink-0 ${badgeClass}">
+              <span class="px-2.5 py-1 text-[10px] font-mono font-bold rounded-full border shrink-0 ${badgeClass}">
                 ${item.status_label}
               </span>
             </div>
@@ -2726,12 +2880,12 @@
                 <span class="text-[10px] text-slate-400 block">Entry</span>
                 <strong class="text-white text-xs block mt-0.5">${formatIdr(item.entry)}</strong>
               </div>
-              <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                <span class="text-[10px] text-slate-400 block">Target TP</span>
-                <strong class="text-emerald-400 text-xs block mt-0.5">${formatIdr(item.tp)}</strong>
+              <div class="bg-[#0D2B20] border border-[#184E3A] rounded-xl p-2.5">
+                <span class="text-[10px] text-slate-300 block">Target TP</span>
+                <strong class="text-[#00E58B] text-xs block mt-0.5">${formatIdr(item.tp)}</strong>
               </div>
-              <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                <span class="text-[10px] text-slate-400 block">Cut Loss</span>
+              <div class="bg-[#2B1218] border border-[#4C1D28] rounded-xl p-2.5">
+                <span class="text-[10px] text-slate-300 block">Cut Loss SL</span>
                 <strong class="text-rose-400 text-xs block mt-0.5">${formatIdr(item.sl)}</strong>
               </div>
             </div>
@@ -2739,7 +2893,7 @@
             ${item.exit_price > 0 ? `
               <div class="bg-canvas border border-stroke rounded-xl px-3 py-2 flex items-center justify-between text-xs font-mono">
                 <span class="text-slate-400">Harga Aktual:</span>
-                <strong class="${isTp ? 'text-emerald-400' : isSl ? 'text-rose-400' : 'text-white'}">${formatIdr(item.exit_price)}</strong>
+                <strong class="${isTp ? 'text-[#00D67E]' : isSl ? 'text-rose-400' : 'text-white'}">${formatIdr(item.exit_price)}</strong>
               </div>
             ` : ""}
 
@@ -2765,14 +2919,21 @@
         }
         const extraFlex = (t === "scalping" || t === "investment" || t === "admin") ? " inline-flex items-center gap-1.5" : "";
         btn.className = t === tab
-          ? `nav-tab border-b-2 border-white text-white text-xs font-bold px-3.5 py-2.5 whitespace-nowrap${extraFlex}`
+          ? `nav-tab border-b-2 border-[#00D67E] text-[#00D67E] text-xs font-bold px-3.5 py-2.5 whitespace-nowrap${extraFlex}`
           : `nav-tab border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-xs font-semibold px-3.5 py-2.5 whitespace-nowrap${extraFlex}`;
 
         const bnav = document.getElementById(`bnav-${t}`);
         if (bnav) {
-          bnav.className = t === tab
-            ? "bnav-item flex flex-col items-center gap-0.5 px-2 py-1 text-white"
-            : "bnav-item flex flex-col items-center gap-0.5 px-2 py-1 text-slate-400";
+          const oldIndicator = bnav.querySelector(".bnav-indicator");
+          if (oldIndicator) oldIndicator.remove();
+          if (t === tab) {
+            bnav.className = "bnav-item relative flex flex-col items-center gap-0.5 px-2.5 py-2 text-[#00D67E]";
+            const ind = document.createElement("span");
+            ind.className = "bnav-indicator absolute top-0 inset-x-2 h-0.5 bg-[#00D67E] rounded-full";
+            bnav.prepend(ind);
+          } else {
+            bnav.className = "bnav-item relative flex flex-col items-center gap-0.5 px-2.5 py-2 text-slate-400";
+          }
         }
       });
       if (tab === "investment") renderInvestment();
@@ -2832,6 +2993,10 @@
       return "Rp " + Math.round(Number(angka || 0)).toLocaleString("id-ID");
     }
 
+    function formatAngkaLokal(angka) {
+      return Math.round(Number(angka || 0)).toLocaleString("id-ID");
+    }
+
     function cekGapOpen(ticker, closeKemarin, maxBeliPagi) {
       const inputVal = Number(document.getElementById(`open-${ticker}`).value);
       const out = document.getElementById(`hasil-open-${ticker}`);
@@ -2841,24 +3006,24 @@
         out.className = "text-[11px] font-mono text-slate-400 mt-1.5";
         if (badge) {
           badge.textContent = "CEK OPEN";
-          badge.className = "text-[10px] font-mono px-2 py-0.5 rounded bg-elevated text-slate-300 border border-stroke font-bold";
+          badge.className = "text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-elevated text-slate-300 border border-stroke font-bold";
         }
         return;
       }
       const gapPersen = (((inputVal - closeKemarin) / closeKemarin) * 100).toFixed(2);
       if (inputVal <= maxBeliPagi) {
         out.textContent = `LAYAK EKSEKUSI — Gap ${gapPersen >= 0 ? '+' : ''}${gapPersen}% di bawah batas Max Beli (${formatIdr(maxBeliPagi)}).`;
-        out.className = "text-[11px] font-mono font-bold text-emerald-400 mt-1.5";
+        out.className = "text-[11px] font-mono font-bold text-[#00D67E] mt-1.5";
         if (badge) {
           badge.textContent = "LAYAK BELI";
-          badge.className = "text-[10px] font-mono px-2 py-0.5 rounded bg-elevated text-emerald-400 border border-stroke font-bold";
+          badge.className = "text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39] font-bold";
         }
       } else {
         out.textContent = `LEWATI — Harga pembukaan +${gapPersen}% melebihi batas aman.`;
         out.className = "text-[11px] font-mono font-bold text-rose-400 mt-1.5";
         if (badge) {
           badge.textContent = "LEWATI GAP";
-          badge.className = "text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/40 font-bold";
+          badge.className = "text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/40 font-bold";
         }
       }
     }
@@ -2872,13 +3037,12 @@
 
       if (isHalted || riskScore >= 7) {
         box.innerHTML = `
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-xs font-bold text-white uppercase tracking-wider">Rekomendasi Utama</span>
-            <span class="px-2.5 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/40 text-[10px] font-mono font-bold text-rose-400">STANDBY • RISK ${riskScore}/10</span>
-          </div>
-          <div class="bg-canvas border border-stroke rounded-xl p-4 text-center space-y-1">
-            <p class="text-xs font-bold text-slate-200">Rekomendasi Utama Dikosongkan Sementara</p>
-            <p class="text-[11px] text-slate-400">Risiko makro level ${riskScore}/10.</p>
+          <div class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-extrabold text-white uppercase tracking-wider">Rekomendasi Utama</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-[10px] font-mono font-bold text-rose-400">STANDBY • RISK ${riskScore}/10</span>
+            </div>
+            <p class="text-xs text-slate-400">Rekomendasi utama dikosongkan sementara karena risiko makro level ${riskScore}/10.</p>
           </div>`;
         return;
       }
@@ -2890,67 +3054,75 @@
         .slice(0, 2);
 
       if (candidates.length === 0) {
-        box.innerHTML = `
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-xs font-bold text-white uppercase tracking-wider">Rekomendasi Utama</span>
-            <span class="px-2.5 py-0.5 rounded-md bg-elevated border border-stroke text-[10px] font-mono font-semibold text-slate-400">0 LAYAK</span>
-          </div>
-          <div class="bg-canvas border border-stroke rounded-xl p-4 text-center space-y-1">
-            <p class="text-xs font-bold text-slate-200">Belum Ada Sinyal dengan Skor ≥ 75</p>
-            <p class="text-[11px] text-slate-400">
-              ${maxHargaFilter > 0 ? `Pada filter ≤ ${formatIdr(maxHargaFilter)}, belum` : "Belum"} ada emiten yang memenuhi standar kelayakan tinggi hari ini.
-            </p>
-          </div>`;
+        box.innerHTML = "";
         return;
       }
 
       const jamUpdateWIB = formatWaktuWIB(appState.updated_at);
 
       box.innerHTML = `
-        <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-end justify-between px-1">
           <div>
-            <span class="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">Rekomendasi Utama</span>
-            <p class="text-[11px] text-slate-400">Maksimal 2 emiten terbaik (Skor ≥ 75/100 & akumulasi bandar pekat).</p>
+            <h2 class="text-base sm:text-lg font-extrabold text-white tracking-tight">Rekomendasi Utama</h2>
+            <p class="text-xs text-slate-400">Prioritas Akumulasi Bandar Terbaik (Skor ≥ 75/100)</p>
           </div>
-          <span class="px-2.5 py-1 rounded-lg bg-elevated border border-stroke text-[10px] font-mono font-bold text-slate-200">
+          <span class="px-2.5 py-1 rounded-full bg-[#0D2B20] border border-[#1B4B39] text-[10px] font-mono font-bold text-[#00D67E]">
             ${candidates.length} PILIHAN
           </span>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          ${candidates.map(({ item, eval: ev }) => {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${candidates.map(({ item, eval: ev }, idx) => {
             const tanggalCall = item.tanggal_call || appState.tanggal_bursa || "-";
             const wrLabel = ev.wrStat.hasHistory
               ? `WR ${ev.wrStat.winrate}% (${ev.wrStat.tp}/${ev.wrStat.total})`
-              : "Setup Kuat";
+              : `Skor ${ev.skor}/100`;
+            const chartHtml = buatChartSinyalSVG(`bpjs_rec_${item.ticker}_${idx}`, {
+              ticker: item.ticker,
+              price: item.harga_close,
+              pct: Number(item.persen_naik || 1.5),
+              tone: "mint",
+              compact: true
+            });
             return `
-              <div class="bg-canvas border border-stroke rounded-xl p-4 space-y-3 animate-card">
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="text-lg font-extrabold font-mono text-white">${item.ticker}</span>
-                      <span class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono font-bold text-white">SKOR ${ev.skor}/100</span>
-                      <span class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono text-slate-300">${wrLabel}</span>
+              <div class="bg-surface border border-[#1F4E3C] rounded-2xl p-4 sm:p-5 space-y-3.5 animate-card">
+                <div class="flex items-start justify-between gap-2.5">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="h-10 w-10 shrink-0 rounded-xl bg-white text-[#080D0B] font-mono font-extrabold text-xs flex items-center justify-center shadow-sm">
+                      ${escapeHtmlAttr(item.ticker)}
                     </div>
-                    <p class="text-[10px] font-mono text-slate-400 mt-1">
-                      Call: <strong class="text-white">${tanggalCall}</strong> • ${jamUpdateWIB} • Dom Top 3: <strong class="text-white">${item.dominasi_top3}%</strong>
-                    </p>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-lg font-extrabold font-mono text-white">${item.ticker}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono text-[#00D67E]">${wrLabel}</span>
+                      </div>
+                      <p class="text-[11px] text-slate-400 truncate mt-0.5">
+                        ${escapeHtmlAttr(item.status_bandar || "Akumulasi Bandar")} • Dom ${item.dominasi_top3}%
+                      </p>
+                    </div>
                   </div>
-                  <button onclick="salinPlanEmiten('${item.ticker}')" class="bg-elevated hover:bg-stroke border border-stroke text-slate-200 text-[10px] font-semibold px-2.5 py-1 rounded-lg shrink-0">Salin</button>
+                  <span class="px-3 py-1 rounded-lg bg-[#00D67E] text-[#05140E] text-[11px] font-mono font-extrabold shrink-0">BUY</span>
                 </div>
 
-                <div class="grid grid-cols-3 gap-2 text-xs font-mono">
-                  <div class="bg-surface border border-stroke rounded-lg p-2">
-                    <span class="text-[9px] text-slate-400 block">Max Beli</span>
-                    <strong class="text-white text-xs">${formatIdr(item.max_beli_pagi)}</strong>
+                ${chartHtml}
+
+                <div class="grid grid-cols-3 gap-2 text-xs font-mono items-end">
+                  <div>
+                    <span class="text-[11px] text-slate-400 block">Entry</span>
+                    <strong class="text-white text-sm font-extrabold block mt-0.5">${formatAngkaLokal(item.max_beli_pagi)}</strong>
                   </div>
-                  <div class="bg-surface border border-stroke rounded-lg p-2">
-                    <span class="text-[9px] text-slate-400 block">Target TP</span>
-                    <strong class="text-emerald-400 text-xs">${formatIdr(item.target_tp)}</strong>
+                  <div>
+                    <span class="text-[11px] text-slate-400 block mb-1">Target TP</span>
+                    <span class="inline-block w-full text-center bg-[#0D2B20] border border-[#184E3A] text-[#00E58B] font-bold py-1 px-2 rounded-lg text-xs">${formatAngkaLokal(item.target_tp)}</span>
                   </div>
-                  <div class="bg-surface border border-stroke rounded-lg p-2">
-                    <span class="text-[9px] text-slate-400 block">Cut Loss</span>
-                    <strong class="text-rose-400 text-xs">${formatIdr(item.cut_loss)}</strong>
+                  <div>
+                    <span class="text-[11px] text-slate-400 block mb-1">Cut Loss SL</span>
+                    <span class="inline-block w-full text-center bg-[#2B1218] border border-[#4C1D28] text-rose-400 font-bold py-1 px-2 rounded-lg text-xs">${formatAngkaLokal(item.cut_loss)}</span>
                   </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-stroke text-[11px] font-mono text-slate-400">
+                  <span>Call: ${tanggalCall} • ${jamUpdateWIB}</span>
+                  <button onclick="salinPlanEmiten('${item.ticker}')" class="text-[#00D67E] font-bold hover:underline">Salin Plan</button>
                 </div>
               </div>`;
           }).join("")}
@@ -2972,8 +3144,8 @@
         const countEl = document.getElementById("count-reguler-bpjs");
         if (countEl) countEl.textContent = "0 emiten (HALT)";
         container.innerHTML = `
-          <div class="bg-surface border border-rose-500/40 rounded-xl p-8 text-center space-y-3 animate-card">
-            <span class="inline-block px-3 py-1 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs font-mono font-bold">
+          <div class="bg-surface border border-rose-500/40 rounded-2xl p-8 text-center space-y-3 animate-card">
+            <span class="inline-block px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs font-mono font-bold">
               ENTRY PAGI DINONAKTIFKAN SEMENTARA
             </span>
             <h3 class="text-base font-bold text-white">${newsState.headline_utama || appState.shock_headline || "Terdeteksi Guncangan Ekonomi / Pasar"}</h3>
@@ -2981,7 +3153,7 @@
               ${newsState.ringkasan_makro || appState.shock_reason || "Sistem proteksi makro menahan sinyal beli."}
             </p>
             <div class="pt-2">
-              <button onclick="gantiMenu('berita')" class="bg-elevated hover:bg-stroke border border-stroke text-white text-xs font-semibold px-4 py-2 rounded-xl transition">
+              <button onclick="gantiMenu('berita')" class="bg-elevated hover:bg-stroke border border-stroke text-white text-xs font-semibold px-4 py-2 rounded-full transition">
                 Lihat Berita & Makro →
               </button>
             </div>
@@ -2999,12 +3171,12 @@
 
       if (list.length === 0) {
         container.innerHTML = `
-          <div class="bg-surface border border-stroke rounded-xl p-10 text-center space-y-2">
+          <div class="bg-surface border border-stroke rounded-2xl p-10 text-center space-y-2">
             <p class="text-sm font-bold text-slate-200">
               ${maxHargaFilter > 0 ? `Tidak Ada Sinyal dengan Harga ≤ ${formatIdr(maxHargaFilter)}` : "Menunggu Pembaruan Otomatis 08:00 WIB"}
             </p>
             <p class="text-xs text-slate-400">
-              ${maxHargaFilter > 0 ? "Naikkan batas filter harga atau pilih Semua Harga." : "Sinyal diperbarui otomatis sebelum pembukaan pasar."}
+              ${maxHargaFilter > 0 ? "Naikkan batas filter harga atau pilih Semua." : "Sinyal diperbarui otomatis sebelum pembukaan pasar."}
             </p>
           </div>`;
         return;
@@ -3012,23 +3184,33 @@
 
       const jamUpdateWIB = formatWaktuWIB(appState.updated_at);
 
-      container.innerHTML = list.map(item => {
+      container.innerHTML = list.map((item, idx) => {
         const isValid = item.sinyal === "VALID BPJS";
         const isWatch = item.sinyal === "WATCHLIST";
         const badgeStyle = isValid
-          ? "bg-elevated text-emerald-400 border-stroke"
+          ? "bg-[#00D67E] text-[#05140E] border-[#00D67E]"
           : isWatch
-          ? "bg-elevated text-amber-300 border-stroke"
+          ? "bg-amber-400/15 text-amber-300 border-amber-400/40"
           : "bg-rose-500/15 text-rose-400 border-rose-500/40";
+
+        const badgeLabel = isValid ? "BUY" : item.sinyal;
+        const chartTone = isValid ? "mint" : isWatch ? "amber" : "rose";
 
         const tanggalCall = item.tanggal_call || appState.tanggal_bursa || "-";
         const ev = evaluasiKelayakanBPJS(item);
-        const wrText = ev.wrStat.hasHistory ? `WR ${ev.wrStat.winrate}% (${ev.wrStat.tp}/${ev.wrStat.total})` : "Baru";
+        const wrText = ev.wrStat.hasHistory ? `WR ${ev.wrStat.winrate}% (${ev.wrStat.tp}/${ev.wrStat.total})` : `Skor ${ev.skor}/100`;
         const isOpenDetail = expandedCards.has(item.ticker);
+
+        const chartHtml = buatChartSinyalSVG(`bpjs_main_${item.ticker}_${idx}`, {
+          ticker: item.ticker,
+          price: item.harga_close,
+          pct: Number(item.persen_naik || 0),
+          tone: chartTone
+        });
 
         const buyersHtml = (item.top_buyers || []).map(b => `
           <div class="flex justify-between items-center text-[11px] py-1.5 border-b border-stroke/60 last:border-0">
-            <span class="font-mono font-bold text-emerald-400">${b.kode} <span class="text-slate-400 font-normal">@${b.buy_avg} (${b.avg_order_juta || 0}jt)</span></span>
+            <span class="font-mono font-bold text-[#00D67E]">${b.kode} <span class="text-slate-400 font-normal">@${b.buy_avg} (${b.avg_order_juta || 0}jt)</span></span>
             <span class="font-mono text-slate-200">+${b.net_miliar}M</span>
           </div>`).join("") || `<p class="text-[11px] text-slate-500 py-2">-</p>`;
 
@@ -3039,58 +3221,62 @@
           </div>`).join("") || `<p class="text-[11px] text-slate-500 py-2">-</p>`;
 
         return `
-          <article class="bg-surface border border-stroke rounded-xl p-4 sm:p-5 space-y-3.5 animate-card">
-            <div class="flex justify-between items-start gap-2">
+          <article class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3.5 animate-card">
+            <!-- Header Row (Matching Mockup 1: Logo Box + Ticker/Subtitle + BUY Pill) -->
+            <div class="flex justify-between items-start gap-2.5">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="h-10 w-10 shrink-0 rounded-xl bg-white text-[#080D0B] font-mono font-extrabold text-xs flex items-center justify-center shadow-sm">
+                  ${escapeHtmlAttr(item.ticker)}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-lg sm:text-xl font-extrabold font-mono text-white tracking-tight">${item.ticker}</h2>
+                    <span class="text-xs font-mono font-bold ${item.persen_naik >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${item.persen_naik >= 0 ? '+' : ''}${item.persen_naik}%</span>
+                    <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono text-slate-300">${wrText}</span>
+                  </div>
+                  <p class="text-xs text-slate-400 truncate mt-0.5">
+                    ${escapeHtmlAttr(item.nama_perusahaan || item.status_bandar || "Akumulasi Bandar")} • Dom Top 3: <span class="text-white font-mono">${item.dominasi_top3}%</span>
+                  </p>
+                </div>
+              </div>
+              <span class="px-3.5 py-1 text-xs font-mono font-extrabold rounded-lg border shrink-0 ${badgeStyle}">${badgeLabel}</span>
+            </div>
+
+            <!-- Glowing Emerald Area Chart (Matching Mockup 1) -->
+            ${chartHtml}
+
+            <!-- 3 Execution Columns (Entry / Target TP green pill / Cut Loss SL red pill - Matching Mockup 1) -->
+            <div class="grid grid-cols-3 gap-2.5 text-xs font-mono items-end">
               <div>
-                <div class="flex items-center gap-2.5 flex-wrap">
-                  <h2 class="text-xl font-extrabold font-mono text-white tracking-tight">${item.ticker}</h2>
-                  <span class="text-xs font-mono font-bold ${item.persen_naik >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${item.persen_naik >= 0 ? '+' : ''}${item.persen_naik}%</span>
-                  <span class="text-[11px] font-mono text-slate-400">Val Rp ${item.nilai_transaksi_miliar}M</span>
-                </div>
-                <div class="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                  <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-canvas border border-stroke text-[10px] font-mono text-slate-300">
-                    Call: <strong class="text-white">${tanggalCall}</strong> • ${jamUpdateWIB}
-                  </span>
-                  <span class="px-2 py-0.5 rounded bg-elevated border border-stroke text-[10px] font-mono font-semibold text-slate-200">
-                    Skor ${ev.skor}/100 • ${wrText}
-                  </span>
-                </div>
-                <p class="text-xs text-slate-400 mt-1">${item.status_bandar} • Dominasi Top 3: <span class="text-white font-mono">${item.dominasi_top3}%</span></p>
+                <span class="text-[11px] text-slate-400 block">Entry</span>
+                <strong class="text-white text-base sm:text-lg font-extrabold block mt-0.5">${formatAngkaLokal(item.max_beli_pagi)}</strong>
+                <span class="text-[9px] text-slate-400 block">Close ${formatAngkaLokal(item.harga_close)}</span>
               </div>
-              <span class="px-2.5 py-1 text-[10px] font-mono font-bold rounded-lg border shrink-0 ${badgeStyle}">${item.sinyal}</span>
-            </div>
-
-            <!-- 3 Angka Eksekusi Utama + Close -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-              <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                <span class="text-[10px] text-slate-400 block">Close / Avg</span>
-                <strong class="text-white text-xs block mt-0.5">${formatIdr(item.harga_close)}</strong>
-                <span class="text-[9px] text-slate-400">Avg ${item.buy_avg_bandar} (${item.selisih_modal_persen >= 0 ? '+' : ''}${item.selisih_modal_persen}%)</span>
+              <div>
+                <span class="text-[11px] text-slate-400 block mb-1">Target TP</span>
+                <span class="inline-block w-full text-center bg-[#0D2B20] border border-[#184E3A] text-[#00E58B] font-extrabold py-1.5 px-2 rounded-lg text-sm">
+                  ${formatAngkaLokal(item.target_tp)}
+                </span>
+                <span class="text-[9px] text-slate-500 block text-center mt-0.5">Avg ${item.buy_avg_bandar}</span>
               </div>
-              <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                <span class="text-[10px] text-slate-400 block">Max Beli 09:00</span>
-                <strong class="text-white text-xs block mt-0.5">${formatIdr(item.max_beli_pagi)}</strong>
-                <span class="text-[9px] text-slate-500">Gap maks +2%</span>
-              </div>
-              <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                <span class="text-[10px] text-slate-400 block">Target TP</span>
-                <strong class="text-emerald-400 text-xs block mt-0.5">${formatIdr(item.target_tp)}</strong>
-              </div>
-              <div class="bg-canvas border border-stroke rounded-xl p-2.5">
-                <span class="text-[10px] text-slate-400 block">Cut Loss</span>
-                <strong class="text-rose-400 text-xs block mt-0.5">${formatIdr(item.cut_loss)}</strong>
+              <div>
+                <span class="text-[11px] text-slate-400 block mb-1">Cut Loss SL</span>
+                <span class="inline-block w-full text-center bg-[#2B1218] border border-[#4C1D28] text-rose-400 font-extrabold py-1.5 px-2 rounded-lg text-sm">
+                  ${formatAngkaLokal(item.cut_loss)}
+                </span>
+                <span class="text-[9px] text-slate-500 block text-center mt-0.5">Val ${item.nilai_transaksi_miliar}M</span>
               </div>
             </div>
 
-            <!-- Detail Tersembunyi (Broksum, Cek Gap Open, Analisis) -->
+            <!-- Expandable Detail & Broksum Drawer -->
             <div class="${isOpenDetail ? 'space-y-3 pt-1' : 'hidden'}">
               <div class="bg-canvas border border-stroke rounded-xl p-3">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[11px] font-semibold text-slate-200">Cek Gap Open (09:00 WIB):</span>
                   <div class="flex items-center gap-2">
                     <input id="open-${item.ticker}" type="number" placeholder="Harga Open..." oninput="cekGapOpen('${item.ticker}', ${item.harga_close}, ${item.max_beli_pagi})"
-                      class="w-28 sm:w-32 bg-surface border border-stroke focus:border-slate-400 rounded-lg px-2.5 py-1 text-xs font-mono text-white outline-none" />
-                    <span id="badge-open-${item.ticker}" class="text-[10px] font-mono px-2 py-0.5 rounded bg-elevated text-slate-300 border border-stroke font-bold">CEK OPEN</span>
+                      class="w-28 sm:w-32 bg-surface border border-stroke focus:border-[#00D67E] rounded-lg px-2.5 py-1 text-xs font-mono text-white outline-none" />
+                    <span id="badge-open-${item.ticker}" class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-elevated text-slate-300 border border-stroke font-bold">CEK OPEN</span>
                   </div>
                 </div>
                 <p id="hasil-open-${item.ticker}" class="text-[11px] font-mono text-slate-400 mt-1.5">Masukkan harga pembukaan 09:00 WIB untuk validasi gap.</p>
@@ -3098,7 +3284,7 @@
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-canvas p-3.5 rounded-xl border border-stroke">
                 <div>
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400 block mb-1.5">Top 5 Net Buyer</span>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-[#00D67E] block mb-1.5">Top 5 Net Buyer</span>
                   ${buyersHtml}
                 </div>
                 <div>
@@ -3108,24 +3294,24 @@
               </div>
 
               <div class="bg-canvas border border-stroke px-3.5 py-3 rounded-xl">
-                <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold block mb-0.5">Analisis</span>
+                <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold block mb-0.5">Analisis (${tanggalCall} • ${jamUpdateWIB})</span>
                 <p class="text-xs text-slate-200 leading-relaxed">${item.alasan}</p>
               </div>
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-stroke text-xs">
               <div class="flex items-center gap-2">
-                <button onclick="toggleDetailEmiten('${item.ticker}')" class="bg-elevated hover:bg-stroke border border-stroke text-white font-semibold px-3 py-1.5 rounded-xl transition">
+                <button onclick="toggleDetailEmiten('${item.ticker}')" class="bg-elevated hover:bg-stroke border border-stroke text-white font-semibold px-3.5 py-1.5 rounded-full transition">
                   ${isOpenDetail ? 'Tutup Detail ▲' : 'Detail & Broksum ▼'}
                 </button>
-                <button onclick="salinPlanEmiten('${item.ticker}')" class="bg-canvas hover:bg-elevated border border-stroke text-slate-300 font-semibold px-3 py-1.5 rounded-xl transition">
+                <button onclick="salinPlanEmiten('${item.ticker}')" class="bg-canvas hover:bg-elevated border border-stroke text-slate-300 font-semibold px-3.5 py-1.5 rounded-full transition">
                   Salin
                 </button>
               </div>
               <div class="flex items-center gap-2.5 font-mono text-[11px]">
-                <a href="https://www.tradingview.com/chart/?symbol=IDX:${item.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-white hover:underline">TradingView ↗</a>
+                <a href="https://www.tradingview.com/chart/?symbol=IDX:${item.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-[#00D67E] hover:underline">TradingView ↗</a>
                 <span class="text-slate-600">|</span>
-                <a href="https://stockbit.com/symbol/${item.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-white hover:underline">Stockbit ↗</a>
+                <a href="https://stockbit.com/symbol/${item.ticker}" target="_blank" rel="noopener" class="text-slate-300 hover:text-[#00D67E] hover:underline">Stockbit ↗</a>
               </div>
             </div>
           </article>`;
@@ -3143,14 +3329,14 @@
       }
 
       tbody.innerHTML = list.map(s => `
-        <tr class="${s.dipilih_ai ? 'bg-elevated/60' : ''}">
+        <tr class="${s.dipilih_ai ? 'bg-[#0D2B20]/40' : ''}">
           <td class="py-2.5 px-4 font-bold text-white">${s.ticker}</td>
           <td class="py-2.5 px-4 text-slate-300">${s.harga_close || '-'}</td>
-          <td class="py-2.5 px-4 ${s.persen_naik >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${s.persen_naik >= 0 ? '+' : ''}${s.persen_naik}%</td>
+          <td class="py-2.5 px-4 ${s.persen_naik >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${s.persen_naik >= 0 ? '+' : ''}${s.persen_naik}%</td>
           <td class="py-2.5 px-4 text-slate-300">${s.nilai_transaksi_miliar}M</td>
           <td class="py-2.5 px-4">
             ${s.dipilih_ai
-              ? '<span class="px-2 py-0.5 rounded bg-elevated text-emerald-400 border border-stroke text-[10px] font-bold">TERPILIH</span>'
+              ? '<span class="px-2.5 py-0.5 rounded-full bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39] text-[10px] font-bold">TERPILIH</span>'
               : '<span class="text-slate-500 text-[10px]">Cadangan</span>'}
           </td>
         </tr>`).join("");
