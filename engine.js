@@ -65,6 +65,22 @@
     }
   }
 
+  // Helper opsional: ambil deret harga penutupan terbaru emiten (.JK) untuk chart modal/sparkline
+  async function fetchSeriesJK(ticker, range = "1mo", interval = "1d") {
+    try {
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker + ".JK")}?range=${range}&interval=${interval}`;
+      const res = await fetch(url, { headers: { ...BROWSER_HEADERS, "Accept": "application/json" } }).then(r => r.json());
+      const r0 = res?.chart?.result?.[0];
+      const closes = (r0?.indicators?.quote?.[0]?.close || [])
+        .filter(v => typeof v === "number" && v > 0)
+        .slice(-24)
+        .map(v => Math.round(v));
+      return closes.length >= 2 ? closes : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   try {
     function getTglBursa(mundur = 0) {
       const wib = getWIB();
@@ -815,53 +831,53 @@ Balas HANYA JSON murni:
         const candidateMap = new Map(enrichedCandidates.map(c => [c.ticker, c]));
         const rawList = Array.isArray(aiInv?.daftar_investment) ? aiInv.daftar_investment : [];
 
-        const daftarInvestment = rawList
-          .filter(x => x && x.ticker && candidateMap.has(String(x.ticker).toUpperCase()))
-          .slice(0, 4)
-          .map(x => {
-            const tk = String(x.ticker).toUpperCase();
-            const base = candidateMap.get(tk);
-            const px = Number(base.harga_close || 0);
-            const accMax = Number(x.area_akumulasi_max) > 0 ? bulatkanFraksiBEI(x.area_akumulasi_max) : bulatkanFraksiBEI(px * 1.02);
-            const accMin = Number(x.area_akumulasi_min) > 0 ? bulatkanFraksiBEI(x.area_akumulasi_min) : bulatkanFraksiBEI(px * 0.93);
-            const tp25 = Number(x.target_tp_25) > 0 ? bulatkanFraksiBEI(x.target_tp_25) : bulatkanFraksiBEI(px * 1.25);
-            const tp50 = Number(x.target_tp_50) > 0 ? bulatkanFraksiBEI(x.target_tp_50) : bulatkanFraksiBEI(px * 1.50);
-            const tpMulti = Number(x.target_multibagger) > 0 ? bulatkanFraksiBEI(x.target_multibagger) : bulatkanFraksiBEI(px * 2.00);
-            const slInv = Number(x.batas_invalidasi_sl) > 0 ? bulatkanFraksiBEI(x.batas_invalidasi_sl) : bulatkanFraksiBEI(px * 0.88);
+        const daftarInvestment = [];
+        for (const x of rawList.filter(item => item && item.ticker && candidateMap.has(String(item.ticker).toUpperCase())).slice(0, 4)) {
+          const tk = String(x.ticker).toUpperCase();
+          const base = candidateMap.get(tk);
+          const px = Number(base.harga_close || 0);
+          const accMax = Number(x.area_akumulasi_max) > 0 ? bulatkanFraksiBEI(x.area_akumulasi_max) : bulatkanFraksiBEI(px * 1.02);
+          const accMin = Number(x.area_akumulasi_min) > 0 ? bulatkanFraksiBEI(x.area_akumulasi_min) : bulatkanFraksiBEI(px * 0.93);
+          const tp25 = Number(x.target_tp_25) > 0 ? bulatkanFraksiBEI(x.target_tp_25) : bulatkanFraksiBEI(px * 1.25);
+          const tp50 = Number(x.target_tp_50) > 0 ? bulatkanFraksiBEI(x.target_tp_50) : bulatkanFraksiBEI(px * 1.50);
+          const tpMulti = Number(x.target_multibagger) > 0 ? bulatkanFraksiBEI(x.target_multibagger) : bulatkanFraksiBEI(px * 2.00);
+          const slInv = Number(x.batas_invalidasi_sl) > 0 ? bulatkanFraksiBEI(x.batas_invalidasi_sl) : bulatkanFraksiBEI(px * 0.88);
+          const series = await fetchSeriesJK(tk, "1mo", "1d");
 
-            const epsText = x.eps_status || (
-              typeof base.eps_ttm === "number"
-                ? (base.eps_ttm > 0 ? `EPS TTM Positif (Rp ${base.eps_ttm})` : `EPS TTM ${base.eps_ttm} (Pantau Pemulihan)`)
-                : "Pantau Laporan Keuangan Terbaru"
-            );
+          const epsText = x.eps_status || (
+            typeof base.eps_ttm === "number"
+              ? (base.eps_ttm > 0 ? `EPS TTM Positif (Rp ${base.eps_ttm})` : `EPS TTM ${base.eps_ttm} (Pantau Pemulihan)`)
+              : "Pantau Laporan Keuangan Terbaru"
+          );
 
-            return {
-              ticker: tk,
-              tanggal_call: targetEod,
-              jam_call: formatJamWIB(),
-              harga_close: px,
-              persen_naik: base.persen_naik,
-              nilai_transaksi_miliar: base.nilai_transaksi_miliar,
-              ret_1m_pct: base.ret_1m_pct,
-              ret_3m_pct: base.ret_3m_pct,
-              eps_ttm: base.eps_ttm,
-              per_ttm: base.per_ttm,
-              eps_status: epsText,
-              pilar_utama: x.pilar_utama || "EPS_GROWTH_CATALYST",
-              label_pilar: x.label_pilar || "Katalis Korporasi & Pertumbuhan EPS",
-              status_kelayakan: x.status_kelayakan || "ACCUMULATE WATCH",
-              skor_multibagger: Math.min(99, Math.max(50, Number(x.skor_multibagger || 76))),
-              katalis_korporasi: x.katalis_korporasi || "Teridentifikasi aktivitas korporasi dan prospek pertumbuhan kinerja jangka menengah.",
-              area_akumulasi_min: accMin,
-              area_akumulasi_max: accMax,
-              target_tp_25: tp25,
-              target_tp_50: tp50,
-              target_multibagger: tpMulti,
-              batas_invalidasi_sl: slInv,
-              horizon_estimasi: x.horizon_estimasi || "2 - 6 Bulan",
-              risiko_utama: x.risiko_utama || "Perubahan jadwal aksi korporasi, dilusi saham baru, dan volatilitas pasar."
-            };
+          daftarInvestment.push({
+            ticker: tk,
+            tanggal_call: targetEod,
+            jam_call: formatJamWIB(),
+            harga_close: px,
+            persen_naik: base.persen_naik,
+            nilai_transaksi_miliar: base.nilai_transaksi_miliar,
+            ret_1m_pct: base.ret_1m_pct,
+            ret_3m_pct: base.ret_3m_pct,
+            eps_ttm: base.eps_ttm,
+            per_ttm: base.per_ttm,
+            eps_status: epsText,
+            pilar_utama: x.pilar_utama || "EPS_GROWTH_CATALYST",
+            label_pilar: x.label_pilar || "Katalis Korporasi & Pertumbuhan EPS",
+            status_kelayakan: x.status_kelayakan || "ACCUMULATE WATCH",
+            skor_multibagger: Math.min(99, Math.max(50, Number(x.skor_multibagger || 76))),
+            katalis_korporasi: x.katalis_korporasi || "Teridentifikasi aktivitas korporasi dan prospek pertumbuhan kinerja jangka menengah.",
+            area_akumulasi_min: accMin,
+            area_akumulasi_max: accMax,
+            target_tp_25: tp25,
+            target_tp_50: tp50,
+            target_multibagger: tpMulti,
+            batas_invalidasi_sl: slInv,
+            horizon_estimasi: x.horizon_estimasi || "2 - 6 Bulan",
+            risiko_utama: x.risiko_utama || "Perubahan jadwal aksi korporasi, dilusi saham baru, dan volatilitas pasar.",
+            ...(series ? { riwayat_harga: series } : {})
           });
+        }
 
         const investmentPayload = {
           tanggal_bursa: targetEod,
@@ -1087,6 +1103,7 @@ Balas HANYA JSON murni:
         const fallbackStatus = dom3 >= 42 ? "BIG ACCUMULATION" : dom3 >= 30 ? "NORMAL ACCUMULATION" : "NEUTRAL";
         const fallbackSinyal = dom3 >= 35 ? "VALID BPJS" : dom3 >= 25 ? "WATCHLIST" : "AVOID";
         const finalSinyal = v?.sinyal || fallbackSinyal;
+        const series = await fetchSeriesJK(tk, "1mo", "1d");
 
         brokerChecks.push({
           ticker: tk,
@@ -1109,7 +1126,8 @@ Balas HANYA JSON murni:
           sinyal: finalSinyal,
           alasan: v?.alasan || `Dominasi 3 pembeli teratas tercatat sebesar ${dom3}% dengan lonjakan volume ${info.lonjakan_volume}x dan rata-rata akumulasi di Rp ${avg1}.`,
           top_buyers: buyers,
-          top_sellers: sellers
+          top_sellers: sellers,
+          ...(series ? { riwayat_harga: series } : {})
         });
       } else {
         const reasonDetail = br?.message || brErrorDetail || "Data broker summary kosong dari Index Alpha.";
