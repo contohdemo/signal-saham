@@ -3,13 +3,13 @@
    Auto-Update Cache untuk index.html, style.css & app.js
    ========================================================= */
 
-const CACHE_NAME = "callyou-stargroup-v3.0";
+const CACHE_NAME = "callyou-stargroup-v3.1";
 
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
-  "./style.css",
-  "./app.js",
+  "./style.css?v=20261130",
+  "./app.js?v=20261130",
   "./manifest.json",
   "./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpeg"
 ];
@@ -27,32 +27,38 @@ self.addEventListener("install", (event) => {
 // 2. Activate & hapus seluruh cache versi lama
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((oldKey) => caches.delete(oldKey))
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((oldKey) => caches.delete(oldKey))
+        )
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
 // 3. Fetch Strategy:
-// - Lewati request Firebase / API eksternal (biar realtime tetap langsung ke server)
-// - Network-First untuk file utama (.html, .css, .js) agar pembaruan kode langsung masuk
-// - Cache-First untuk aset statis (gambar, font, icon)
+// - Lewati request Firebase, Auth, & API harga pasar live
+// - Network-First (no-cache) untuk file utama (.html, .css, .js, manifest.json)
+// - Cache-First untuk aset statis (logo, ikon, gambar)
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
 
-  // Jangan intercept koneksi Firebase, Google Auth, atau TradingView CDN
+  // Jangan intercept koneksi Firebase, Auth, CDN, atau API data pasar real-time
   if (
     url.hostname.includes("firebaseio.com") ||
+    url.hostname.includes("firebaseapp.com") ||
     url.hostname.includes("googleapis.com") ||
     url.hostname.includes("gstatic.com") ||
-    url.hostname.includes("unpkg.com")
+    url.hostname.includes("unpkg.com") ||
+    url.hostname.includes("finance.yahoo.com") ||
+    url.hostname.includes("tradingview.com") ||
+    url.hostname.includes("indexalpha.id")
   ) {
     return;
   }
@@ -65,9 +71,9 @@ self.addEventListener("fetch", (event) => {
     url.pathname.endsWith("manifest.json");
 
   if (isAppShell) {
-    // Network-First: ambil versi terbaru dari server, fallback ke cache jika offline
+    // Network-First: paksa cek versi terbaru dari server, fallback ke cache jika offline
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: "no-cache" })
         .then((networkRes) => {
           if (networkRes && networkRes.status === 200) {
             const copy = networkRes.clone();
@@ -75,22 +81,28 @@ self.addEventListener("fetch", (event) => {
           }
           return networkRes;
         })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match("./index.html")))
+        .catch(() =>
+          caches
+            .match(req, { ignoreSearch: true })
+            .then((cached) => cached || caches.match("./index.html"))
+        )
     );
     return;
   }
 
-  // Cache-First untuk gambar & ikon
+  // Cache-First untuk logo & gambar statis
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
-      return fetch(req).then((networkRes) => {
-        if (networkRes && networkRes.status === 200) {
-          const copy = networkRes.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        }
-        return networkRes;
-      });
+      return fetch(req)
+        .then((networkRes) => {
+          if (networkRes && networkRes.status === 200 && url.origin === self.location.origin) {
+            const copy = networkRes.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return networkRes;
+        })
+        .catch(() => new Response("", { status: 404, statusText: "Offline" }));
     })
   );
 });
