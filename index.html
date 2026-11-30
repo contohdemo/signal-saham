@@ -42,7 +42,7 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=20261130" />
 
   <!-- Firebase Compat SDK (Auth + Realtime Database) -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -204,7 +204,7 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          <span id="clock-wib" class="hidden md:inline-block font-mono text-xs text-slate-300 bg-surface border border-stroke px-2.5 py-1.5 rounded-full">--:-- WIB</span>
+          <span id="clock-wib" class="hidden sm:inline-block font-mono text-xs text-slate-300 bg-surface border border-stroke px-2.5 py-1.5 rounded-full">--:-- WIB</span>
 
           <button type="button" onclick="triggerInstallPWA()" class="pwa-install-only inline-flex items-center gap-1.5 bg-surface hover:bg-elevated border border-stroke text-slate-200 text-xs font-semibold px-3 py-2 rounded-full transition active:scale-95">
             <svg class="w-3.5 h-3.5 text-[#00D67E] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -352,7 +352,7 @@
               <div>
                 <span class="text-xs font-bold text-white block">Filter & Aturan Eksekusi</span>
                 <span class="text-[11px] text-slate-400 leading-relaxed block mt-0.5">
-                  Ketuk grafik kartu untuk membuka garis <strong class="text-white">Entry, TP & SL</strong>. Patuhi manajemen risiko.
+                  Ketuk grafik kartu untuk membuka garis <strong class="text-white">Entry, TP & SL</strong>. Grafik bergerak live saat sesi bursa BEI buka (09:00–15:50 WIB).
                 </span>
               </div>
 
@@ -367,9 +367,9 @@
               </div>
 
               <div class="bg-canvas border border-stroke rounded-xl p-3 space-y-1.5 text-[11px]">
-                <span class="font-bold text-white block">Kriteria Rekomendasi Utama:</span>
+                <span class="font-bold text-white block">Kriteria & Validasi 09:00 WIB:</span>
                 <p class="text-slate-300 leading-relaxed">• <strong class="text-white">Skor Kelayakan ≥ 75/100</strong> (40% Winrate, 30% Dominasi Bandar ≥ 45%, 20% Jarak Modal Bandar ≤ +3%, 10% Likuiditas ≥ 5M).</p>
-                <p class="text-slate-300 leading-relaxed">• Winrate historis <strong class="text-white">≥ 70%</strong> & Risk Makro <strong class="text-white">&lt; 7/10</strong>.</p>
+                <p class="text-slate-300 leading-relaxed">• <strong class="text-white">Cek Gap Open Otomatis:</strong> Validasi harga pembukaan 09:00 WIB berjalan otomatis di <strong class="text-slate-200">Detail & Broksum ▼</strong> (dapat juga diuji manual).</p>
                 <p class="text-slate-300 leading-relaxed">• Buka <button type="button" onclick="gantiMenu('history')" class="text-[#00D67E] font-semibold underline">Riwayat TP/SL</button> untuk evaluasi hasil call sebelumnya.</p>
               </div>
             </div>
@@ -971,7 +971,7 @@
             <span class="text-sky-400">── Garis Entry</span>
             <span class="text-rose-400">--- Garis SL</span>
           </div>
-          <span>Geser / Zoom Grafik</span>
+          <span>Live 09:00–15:50 WIB • Geser / Zoom</span>
         </div>
         <div id="tv-lightweight-container" class="w-full h-64 sm:h-72 rounded-xl overflow-hidden"></div>
       </div>
@@ -990,6 +990,6 @@
   </div>
 
   <!-- Main Application Script -->
-  <script src="./app.js"></script>
+  <script src="./app.js?v=20261130"></script>
 </body>
 </html>
