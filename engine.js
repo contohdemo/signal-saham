@@ -315,7 +315,6 @@
       return;
     }
 
-    // FIX: Hindari double timezone shift (+14 jam) pada perhitungan tanggal EOD bursa
     function getTglBursa(mundur = 0) {
       const wib = getWIB();
       const hari = wib.getDay();
@@ -468,14 +467,52 @@
       return "";
     }
 
+    function getFraksiBEI(harga) {
+      const h = Math.round(harga);
+      if (h >= 5000) return 25;
+      if (h >= 2000) return 10;
+      if (h >= 500) return 5;
+      if (h >= 200) return 2;
+      return 1;
+    }
+
     function bulatkanFraksiBEI(harga) {
       const h = Math.round(harga);
-      let f = 1;
-      if (h >= 5000) f = 25;
-      else if (h >= 2000) f = 10;
-      else if (h >= 500) f = 5;
-      else if (h >= 200) f = 2;
+      const f = getFraksiBEI(h);
       return Math.max(1, Math.round(h / f) * f);
+    }
+
+    // Perhitungan Entry, TP, & SL BPJS Realistis (Wajib R:R >= 1 : 1.60 dihitung dari Max Entry)
+    function hitungPlanBpjsRealistis(hargaClose, buyAvgBandar = 0) {
+      const close = Math.max(50, Math.round(hargaClose));
+      const tick = getFraksiBEI(close);
+
+      // 1. Max Entry Pagi: maksimal +1.2% dari close (minimal +1 tick, maksimal +3 tick agar tidak FOMO di pucuk)
+      const rawMaxEntry = bulatkanFraksiBEI(close * 1.012);
+      const maxEntry = Math.min(close + tick * 3, Math.max(close + tick, rawMaxEntry));
+
+      // 2. Cut Loss (SL): sekitar -2.0% dari close (minimal -3 tick di bawah close)
+      let cutLoss = bulatkanFraksiBEI(close * 0.98);
+      if (cutLoss >= close - tick * 2) {
+        cutLoss = Math.max(50, close - tick * 3);
+      }
+
+      // 3. Risk dihitung dari MAX ENTRY (skenario terburuk jika beli di batas atas toleransi pagi)
+      const riskRupiah = Math.max(tick * 2, maxEntry - cutLoss);
+
+      // 4. Target TP: wajib minimal 1.6x Risk dari Max Entry DAN minimal +3.8% dari Max Entry (aman dari fee sekuritas)
+      const minTpByRR = maxEntry + Math.ceil((riskRupiah * 1.6) / tick) * tick;
+      const minTpByPct = bulatkanFraksiBEI(maxEntry * 1.038);
+      const minTpByTick = maxEntry + tick * 5;
+      const targetTp = Math.max(minTpByRR, minTpByPct, minTpByTick);
+
+      const rrRatio = Number(((targetTp - maxEntry) / riskRupiah).toFixed(2));
+      return {
+        max_beli_pagi: maxEntry,
+        target_tp: targetTp,
+        cut_loss: cutLoss,
+        risk_reward_ratio: rrRatio
+      };
     }
 
     const metaOld = (await fetchWithTimeout(`${DB}/bpjs_meta.json`, {}, 10000).then(r => r.json()).catch(() => ({}))) || {};
@@ -488,7 +525,7 @@
     // Cek apakah EOD hari ini sudah selesai di-scan (untuk mencegah double-run oleh jadwal cadangan)
     const sudahScanEodIni = metaOld.last_ia_eod === targetEod && iaUsedToday > 0;
 
-    // FIX: Jendela pagi diperlebar (07:00 - 10:59 WIB) agar kebal antrean GitHub Actions,
+    // Jendela pagi diperlebar (07:00 - 10:59 WIB) agar kebal antrean GitHub Actions,
     // sekaligus otomatis dilewati jika jadwal utama 07:45 WIB sudah sukses (kecuali manual dispatch)
     const isMorningWindow = isWeekday && wibHour >= 7 && wibHour <= 10;
     const isFullRun =
@@ -1336,17 +1373,43 @@ Balas HANYA JSON murni:
         const dom3 = totBuy > 0 ? Number(((buyers.slice(0, 3).reduce((a, b) => a + b.net_value, 0) / totBuy) * 100).toFixed(1)) : 0;
         const avg1 = buyers[0]?.buy_avg || info.harga_close;
 
+        // Kunci status & sinyal secara konsisten berdasarkan angka dom3 agar tidak kontradiktif
+        const deterministicStatus = dom3 >= 42 ? "BIG ACCUMULATION" : dom3 >= 25 ? "NORMAL ACCUMULATION" : "NEUTRAL";
+        const deterministicSinyal = dom3 >= 35 ? "VALID BPJS" : dom3 >= 25 ? "WATCHLIST" : "AVOID";
+
         await sleep(1000);
         const v = await callGroqJSON(
           modelList,
-          "Analis bandarmologi institusional STAR GROUP untuk eksekusi BPJS 09.00 WIB. Berikan 'VALID BPJS' jika dominasi top 3 buyer >= 35%; 'WATCHLIST' jika 25%-34%; 'AVOID' jika < 25%. Balas JSON murni: {\"status_bandar\":\"BIG ACCUMULATION|NORMAL ACCUMULATION|NEUTRAL|DISTRIBUTION\",\"sinyal\":\"VALID BPJS|WATCHLIST|AVOID\",\"alasan\":\"2 kalimat ringkas\"}",
-          { ...info, dom3, buyers, sellers, macro: macroResult.headline_utama || "Stabil" },
-          0.2
+          `Analis bandarmologi institusional STAR GROUP untuk eksekusi BPJS 09.00 WIB.
+ATURAN KETAT:
+- JANGAN mengubah atau mengarang angka persentase baru. Jika menyebut dominasi top 3 buyer, WAJIB menulis persis ${dom3}%.
+- Balas JSON murni: {"alasan":"2 kalimat ringkas analisis berdasarkan data dom3=${dom3}%, kenaikan=${info.persen_naik}%, dan volume=${info.lonjakan_volume}x"}`,
+          { ...info, dom3, status_bandar: deterministicStatus, sinyal: deterministicSinyal, buyers, sellers, macro: macroResult.headline_utama || "Stabil" },
+          0.1
         );
 
-        const fallbackStatus = dom3 >= 42 ? "BIG ACCUMULATION" : dom3 >= 30 ? "NORMAL ACCUMULATION" : "NEUTRAL";
-        const fallbackSinyal = dom3 >= 35 ? "VALID BPJS" : dom3 >= 25 ? "WATCHLIST" : "AVOID";
-        const finalSinyal = v?.sinyal || fallbackSinyal;
+        const defaultAlasan = `Dominasi 3 pembeli teratas tercatat sebesar ${dom3}% dengan kenaikan harga +${info.persen_naik}% dan lonjakan volume ${info.lonjakan_volume}x (rata-rata akumulasi utama di Rp ${avg1}).`;
+        let finalAlasan = String(v?.alasan || "").trim() || defaultAlasan;
+
+        // Validasi anti-halusinasi persentase pada teks AI
+        const pctMatches = finalAlasan.match(/\d+(?:[.,]\d+)?\s*%/g) || [];
+        const allowedPcts = [
+          String(dom3),
+          String(dom3).replace(".", ","),
+          String(info.persen_naik),
+          String(info.persen_naik).replace(".", ","),
+          String(info.lonjakan_volume),
+          String(info.lonjakan_volume).replace(".", ",")
+        ];
+        const hasHallucinatedPct = pctMatches.some(p => {
+          const numPart = p.replace("%", "").trim();
+          return !allowedPcts.includes(numPart);
+        });
+        if (hasHallucinatedPct) {
+          finalAlasan = defaultAlasan;
+        }
+
+        const planBpjs = hitungPlanBpjsRealistis(info.harga_close, avg1);
 
         const baseSignalObj = {
           ...info,
@@ -1355,12 +1418,13 @@ Balas HANYA JSON murni:
           dominasi_top3: dom3,
           buy_avg_bandar: avg1,
           selisih_modal_persen: Number((((info.harga_close - avg1) / avg1) * 100).toFixed(2)),
-          max_beli_pagi: bulatkanFraksiBEI(info.harga_close * 1.02),
-          target_tp: bulatkanFraksiBEI(info.harga_close * 1.03),
-          cut_loss: bulatkanFraksiBEI(info.harga_close * 0.98),
-          status_bandar: v?.status_bandar || fallbackStatus,
-          sinyal: finalSinyal,
-          alasan: v?.alasan || `Dominasi 3 pembeli teratas tercatat sebesar ${dom3}% dengan lonjakan volume ${info.lonjakan_volume}x dan rata-rata akumulasi di Rp ${avg1}.`,
+          max_beli_pagi: planBpjs.max_beli_pagi,
+          target_tp: planBpjs.target_tp,
+          cut_loss: planBpjs.cut_loss,
+          risk_reward_ratio: planBpjs.risk_reward_ratio,
+          status_bandar: deterministicStatus,
+          sinyal: deterministicSinyal,
+          alasan: finalAlasan,
           top_buyers: buyers,
           top_sellers: sellers
         };
@@ -1372,7 +1436,7 @@ Balas HANYA JSON murni:
           ticker: tk,
           status: "OK",
           dom3,
-          sinyal: finalSinyal
+          sinyal: deterministicSinyal
         });
 
         hasil.push({
