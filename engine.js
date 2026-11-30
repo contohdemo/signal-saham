@@ -11,8 +11,12 @@
 
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-  function getWIB() {
-    return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+  function getWIB(dateObj = new Date()) {
+    return new Date(dateObj.toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+  }
+
+  function getWIBDateStr(dateObj = new Date()) {
+    return dateObj.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }); // YYYY-MM-DD
   }
 
   function formatWaktuLogWIB(dateObj = new Date()) {
@@ -65,23 +69,232 @@
     }
   }
 
-  // Helper opsional: ambil deret harga penutupan terbaru emiten (.JK) untuk chart modal/sparkline
-  async function fetchSeriesJK(ticker, range = "1mo", interval = "1d") {
+  // Tarik data harian (1mo) + intraday real-time (1d/5m) termasuk Harga Open 09:00 WIB & pergerakan chart live
+  async function fetchLiveStockData(ticker, fallbackClose = 0) {
+    const sym = encodeURIComponent(ticker + ".JK");
+    const headers = { ...BROWSER_HEADERS, "Accept": "application/json" };
+
+    const [dailyRes, intraRes] = await Promise.all([
+      fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?range=1mo&interval=1d`, { headers })
+        .then(r => r.json())
+        .catch(() => null),
+      fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?range=1d&interval=5m`, { headers })
+        .then(r => r.json())
+        .catch(() => null)
+    ]);
+
+    const d0 = dailyRes?.chart?.result?.[0];
+    const dailyCloses = (d0?.indicators?.quote?.[0]?.close || [])
+      .filter(v => typeof v === "number" && v > 0)
+      .slice(-24)
+      .map(v => Math.round(v));
+
+    const wibNow = getWIB();
+    const todayWIB = getWIBDateStr();
+    const isWeekday = wibNow.getDay() >= 1 && wibNow.getDay() <= 5;
+    const isAfterOpen = isWeekday && wibNow.getHours() >= 9;
+
+    const i0 = intraRes?.chart?.result?.[0];
+    const iMeta = i0?.meta || {};
+    const iTimestamps = i0?.timestamp || [];
+    const iOpens = i0?.indicators?.quote?.[0]?.open || [];
+    const iCloses = i0?.indicators?.quote?.[0]?.close || [];
+    const iHighs = i0?.indicators?.quote?.[0]?.high || [];
+    const iLows = i0?.indicators?.quote?.[0]?.low || [];
+
+    const todayIntraday = [];
+    let firstCandleOpenToday = 0;
+    let highToday = 0;
+    let lowToday = 0;
+
+    for (let idx = 0; idx < iTimestamps.length; idx++) {
+      const tsDate = getWIBDateStr(new Date(iTimestamps[idx] * 1000));
+      if (tsDate !== todayWIB) continue;
+
+      const cClose = Number(iCloses[idx] || 0);
+      const cOpen = Number(iOpens[idx] || 0);
+      const cHigh = Number(iHighs[idx] || 0);
+      const cLow = Number(iLows[idx] || 0);
+
+      if (firstCandleOpenToday <= 0 && cOpen > 0) {
+        firstCandleOpenToday = Math.round(cOpen);
+      }
+      if (cHigh > highToday) highToday = Math.round(cHigh);
+      if (cLow > 0 && (lowToday === 0 || cLow < lowToday)) lowToday = Math.round(cLow);
+
+      if (cClose > 0) {
+        const jamStr = new Date(iTimestamps[idx] * 1000).toLocaleTimeString("id-ID", {
+          timeZone: "Asia/Jakarta",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+        todayIntraday.push({
+          time: jamStr,
+          ts: iTimestamps[idx],
+          price: Math.round(cClose)
+        });
+      }
+    }
+
+    const metaMarketDate = iMeta.regularMarketTime
+      ? getWIBDateStr(new Date(iMeta.regularMarketTime * 1000))
+      : "";
+    const hasTodaySession = isAfterOpen && (todayIntraday.length > 0 || metaMarketDate === todayWIB);
+
+    let hargaOpen = null;
+    let hargaLive = fallbackClose || (dailyCloses[dailyCloses.length - 1] || 0);
+
+    if (hasTodaySession) {
+      const rawOpen = Number(iMeta.regularMarketOpen || 0) || firstCandleOpenToday;
+      if (rawOpen > 0) hargaOpen = Math.round(rawOpen);
+
+      const rawLive =
+        Number(iMeta.regularMarketPrice || 0) ||
+        (todayIntraday.length > 0 ? todayIntraday[todayIntraday.length - 1].price : 0);
+      if (rawLive > 0) hargaLive = Math.round(rawLive);
+    }
+
+    const basePrev = fallbackClose > 0
+      ? fallbackClose
+      : (Number(iMeta.chartPreviousClose || iMeta.previousClose || 0) || hargaLive);
+
+    const persenLive = basePrev > 0 && hargaLive > 0
+      ? Number((((hargaLive - basePrev) / basePrev) * 100).toFixed(2))
+      : 0;
+
+    // Gabungkan riwayat harian + titik intraday hari ini agar chart bergerak hidup saat jam bursa
+    let combinedSeries = [...dailyCloses];
+    if (todayIntraday.length > 0) {
+      const intraPrices = todayIntraday.slice(-24).map(p => p.price);
+      combinedSeries = [...dailyCloses.slice(-16), ...intraPrices];
+    } else if (hargaLive > 0 && combinedSeries.length > 0) {
+      combinedSeries[combinedSeries.length - 1] = hargaLive;
+    }
+
+    return {
+      harga_open: hargaOpen,
+      harga_live: hargaLive,
+      persen_live: persenLive,
+      high_today: highToday > 0 ? highToday : hargaLive,
+      low_today: lowToday > 0 ? lowToday : hargaLive,
+      riwayat_harga: combinedSeries.length >= 2 ? combinedSeries : null,
+      intraday_series: todayIntraday.slice(-40),
+      live_updated_wib: formatJamWIB()
+    };
+  }
+
+  function evaluateGapAndLiveStatus(sig, liveInfo) {
+    const closePrev = Number(sig.harga_close || 0);
+    const maxEntry = Number(sig.max_beli_pagi || closePrev);
+    const tp = Number(sig.target_tp || 0);
+    const sl = Number(sig.cut_loss || 0);
+    const openPx = Number(liveInfo?.harga_open || 0);
+    const livePx = Number(liveInfo?.harga_live || closePrev);
+    const highPx = Number(liveInfo?.high_today || livePx);
+    const lowPx = Number(liveInfo?.low_today || livePx);
+
+    let statusGap = "MENUNGGU OPEN 09:00";
+    let selisihGapPersen = 0;
+
+    if (openPx > 0 && closePrev > 0) {
+      selisihGapPersen = Number((((openPx - closePrev) / closePrev) * 100).toFixed(2));
+      statusGap = openPx <= maxEntry ? "LAYAK BELI" : "LEWATI GAP";
+    }
+
+    let statusLiveTpsl = "MENUNGGU SESI";
+    if (openPx > 0) {
+      if (tp > 0 && highPx >= tp) statusLiveTpsl = "HIT TP";
+      else if (sl > 0 && lowPx > 0 && lowPx <= sl) statusLiveTpsl = "HIT SL";
+      else statusLiveTpsl = "LIVE MARKET";
+    }
+
+    return {
+      harga_open: openPx > 0 ? openPx : null,
+      harga_live: livePx > 0 ? livePx : closePrev,
+      persen_live: liveInfo?.persen_live ?? sig.persen_naik ?? 0,
+      selisih_gap_persen: selisihGapPersen,
+      status_gap: statusGap,
+      status_live_tpsl: statusLiveTpsl,
+      live_updated_wib: liveInfo?.live_updated_wib || formatJamWIB(),
+      ...(liveInfo?.riwayat_harga ? { riwayat_harga: liveInfo.riwayat_harga } : {}),
+      ...(Array.isArray(liveInfo?.intraday_series) ? { intraday_series: liveInfo.intraday_series } : {})
+    };
+  }
+
+  // Update cepat Harga Open 09:00 WIB & Chart Intraday Real-Time tanpa memakan kuota AI/IA
+  async function refreshIntradayLivePrices() {
     try {
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker + ".JK")}?range=${range}&interval=${interval}`;
-      const res = await fetch(url, { headers: { ...BROWSER_HEADERS, "Accept": "application/json" } }).then(r => r.json());
-      const r0 = res?.chart?.result?.[0];
-      const closes = (r0?.indicators?.quote?.[0]?.close || [])
-        .filter(v => typeof v === "number" && v > 0)
-        .slice(-24)
-        .map(v => Math.round(v));
-      return closes.length >= 2 ? closes : null;
-    } catch (_) {
-      return null;
+      const [bpjsObj, invObj] = await Promise.all([
+        fetch(`${DB}/bpjs_signals.json`).then(r => r.json()).catch(() => null),
+        fetch(`${DB}/investment_signals.json`).then(r => r.json()).catch(() => null)
+      ]);
+
+      let updatedCount = 0;
+
+      if (bpjsObj && Array.isArray(bpjsObj.daftar_sinyal) && bpjsObj.daftar_sinyal.length > 0) {
+        const updatedSignals = await Promise.all(
+          bpjsObj.daftar_sinyal.map(async (sig) => {
+            if (!sig || !sig.ticker) return sig;
+            const liveInfo = await fetchLiveStockData(sig.ticker, Number(sig.harga_close || 0));
+            const patch = evaluateGapAndLiveStatus(sig, liveInfo);
+            updatedCount++;
+            return { ...sig, ...patch };
+          })
+        );
+
+        await fbWrite("bpjs_signals", "PATCH", {
+          daftar_sinyal: updatedSignals,
+          live_price_updated_at: new Date().toISOString()
+        });
+      }
+
+      if (invObj && Array.isArray(invObj.daftar_investment) && invObj.daftar_investment.length > 0) {
+        const updatedInv = await Promise.all(
+          invObj.daftar_investment.map(async (inv) => {
+            if (!inv || !inv.ticker) return inv;
+            const liveInfo = await fetchLiveStockData(inv.ticker, Number(inv.harga_close || 0));
+            return {
+              ...inv,
+              harga_open: liveInfo.harga_open,
+              harga_live: liveInfo.harga_live,
+              persen_live: liveInfo.persen_live,
+              live_updated_wib: liveInfo.live_updated_wib,
+              ...(liveInfo.riwayat_harga ? { riwayat_harga: liveInfo.riwayat_harga } : {}),
+              ...(Array.isArray(liveInfo.intraday_series) ? { intraday_series: liveInfo.intraday_series } : {})
+            };
+          })
+        );
+
+        await fbWrite("investment_signals", "PATCH", {
+          daftar_investment: updatedInv,
+          live_price_updated_at: new Date().toISOString()
+        });
+      }
+
+      console.log(`Live intraday & Open 09:00 WIB diperbarui untuk ${updatedCount} sinyal BPJS.`);
+    } catch (e) {
+      console.warn("Refresh intraday gagal:", e.message);
+      await logSystemError("WARNING", "LIVE_CHART", "Gagal memperbarui harga Open & chart intraday", e.message);
     }
   }
 
   try {
+    const wibNow = getWIB();
+    const todayStr = getWIBDateStr();
+    const hariIni = wibNow.getDay();
+    const isWeekday = hariIni >= 1 && hariIni <= 5;
+    const isMarketHours = isWeekday && wibNow.getHours() >= 9 && wibNow.getHours() <= 16;
+    const inputMode = process.env.INPUT_MODE || "auto";
+
+    // Mode khusus update cepat Harga Open 09:00 & Chart Live saat jam market
+    if (inputMode === "intraday") {
+      await refreshIntradayLivePrices();
+      await fbWrite("bpjs_meta", "PATCH", {
+        last_live_chart_sync: new Date().toISOString()
+      });
+      return;
+    }
+
     function getTglBursa(mundur = 0) {
       const wib = getWIB();
       const hari = wib.getDay();
@@ -92,7 +305,7 @@
         wib.setDate(wib.getDate() - mundur);
         while (wib.getDay() === 0 || wib.getDay() === 6) wib.setDate(wib.getDate() - 1);
       }
-      return wib.toISOString().slice(0, 10);
+      return getWIBDateStr(wib);
     }
 
     function decodeHtmlEntities(str) {
@@ -247,12 +460,6 @@
       else if (h >= 200) f = 2;
       return Math.max(1, Math.round(h / f) * f);
     }
-
-    const wibNow = getWIB();
-    const todayStr = wibNow.toISOString().slice(0, 10);
-    const hariIni = wibNow.getDay();
-    const isWeekday = hariIni >= 1 && hariIni <= 5;
-    const inputMode = process.env.INPUT_MODE || "auto";
 
     const metaOld = (await fetch(`${DB}/bpjs_meta.json`).then(r => r.json()).catch(() => ({}))) || {};
     const newsOld = (await fetch(`${DB}/bpjs_news.json`).then(r => r.json()).catch(() => ({}))) || {};
@@ -651,7 +858,7 @@ Balas HANYA JSON murni:
               const lows = r0.indicators?.quote?.[0]?.low || [];
 
               for (let idx = 0; idx < timestamps.length; idx++) {
-                const candleDate = new Date(timestamps[idx] * 1000).toISOString().slice(0, 10);
+                const candleDate = getWIBDateStr(new Date(timestamps[idx] * 1000));
                 if (candleDate <= callDate) continue;
 
                 const hi = Number(highs[idx] || 0);
@@ -842,7 +1049,7 @@ Balas HANYA JSON murni:
           const tp50 = Number(x.target_tp_50) > 0 ? bulatkanFraksiBEI(x.target_tp_50) : bulatkanFraksiBEI(px * 1.50);
           const tpMulti = Number(x.target_multibagger) > 0 ? bulatkanFraksiBEI(x.target_multibagger) : bulatkanFraksiBEI(px * 2.00);
           const slInv = Number(x.batas_invalidasi_sl) > 0 ? bulatkanFraksiBEI(x.batas_invalidasi_sl) : bulatkanFraksiBEI(px * 0.88);
-          const series = await fetchSeriesJK(tk, "1mo", "1d");
+          const liveInfo = await fetchLiveStockData(tk, px);
 
           const epsText = x.eps_status || (
             typeof base.eps_ttm === "number"
@@ -855,7 +1062,10 @@ Balas HANYA JSON murni:
             tanggal_call: targetEod,
             jam_call: formatJamWIB(),
             harga_close: px,
+            harga_open: liveInfo.harga_open,
+            harga_live: liveInfo.harga_live,
             persen_naik: base.persen_naik,
+            persen_live: liveInfo.persen_live,
             nilai_transaksi_miliar: base.nilai_transaksi_miliar,
             ret_1m_pct: base.ret_1m_pct,
             ret_3m_pct: base.ret_3m_pct,
@@ -875,7 +1085,9 @@ Balas HANYA JSON murni:
             batas_invalidasi_sl: slInv,
             horizon_estimasi: x.horizon_estimasi || "2 - 6 Bulan",
             risiko_utama: x.risiko_utama || "Perubahan jadwal aksi korporasi, dilusi saham baru, dan volatilitas pasar.",
-            ...(series ? { riwayat_harga: series } : {})
+            live_updated_wib: liveInfo.live_updated_wib,
+            ...(liveInfo.riwayat_harga ? { riwayat_harga: liveInfo.riwayat_harga } : {}),
+            ...(Array.isArray(liveInfo.intraday_series) ? { intraday_series: liveInfo.intraday_series } : {})
           });
         }
 
@@ -935,15 +1147,20 @@ Balas HANYA JSON murni:
     }
 
     if (!isFullRun) {
+      // Saat jam market (09:00-16:59 WIB), perbarui juga Harga Open 09:00 WIB & Chart Live secara otomatis
+      if (isMarketHours) {
+        await refreshIntradayLivePrices();
+      }
       await fbWrite("bpjs_meta", "PATCH", {
         quota_date: todayStr,
         ia_used_today: iaUsedToday,
         ia_limit_daily: 5,
         groq_calls_today: groqCallsToday,
         last_news_sync: new Date().toISOString(),
+        ...(isMarketHours ? { last_live_chart_sync: new Date().toISOString() } : {}),
         news_telemetry: newsTelemetryPayload
       });
-      console.log("Update berita & makro selesai.");
+      console.log("Update berita, makro, & harga live selesai.");
       return;
     }
 
@@ -1103,16 +1320,8 @@ Balas HANYA JSON murni:
         const fallbackStatus = dom3 >= 42 ? "BIG ACCUMULATION" : dom3 >= 30 ? "NORMAL ACCUMULATION" : "NEUTRAL";
         const fallbackSinyal = dom3 >= 35 ? "VALID BPJS" : dom3 >= 25 ? "WATCHLIST" : "AVOID";
         const finalSinyal = v?.sinyal || fallbackSinyal;
-        const series = await fetchSeriesJK(tk, "1mo", "1d");
 
-        brokerChecks.push({
-          ticker: tk,
-          status: "OK",
-          dom3,
-          sinyal: finalSinyal
-        });
-
-        hasil.push({
+        const baseSignalObj = {
           ...info,
           tanggal_call: tgl,
           jam_call: jamCallStr,
@@ -1126,8 +1335,22 @@ Balas HANYA JSON murni:
           sinyal: finalSinyal,
           alasan: v?.alasan || `Dominasi 3 pembeli teratas tercatat sebesar ${dom3}% dengan lonjakan volume ${info.lonjakan_volume}x dan rata-rata akumulasi di Rp ${avg1}.`,
           top_buyers: buyers,
-          top_sellers: sellers,
-          ...(series ? { riwayat_harga: series } : {})
+          top_sellers: sellers
+        };
+
+        const liveInfo = await fetchLiveStockData(tk, info.harga_close);
+        const livePatch = evaluateGapAndLiveStatus(baseSignalObj, liveInfo);
+
+        brokerChecks.push({
+          ticker: tk,
+          status: "OK",
+          dom3,
+          sinyal: finalSinyal
+        });
+
+        hasil.push({
+          ...baseSignalObj,
+          ...livePatch
         });
       } else {
         const reasonDetail = br?.message || brErrorDetail || "Data broker summary kosong dari Index Alpha.";
