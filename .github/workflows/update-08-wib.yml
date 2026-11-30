@@ -2,21 +2,21 @@ name: call you — STAR GROUP | Macro News & Signal Engine
 
 on:
   schedule:
-    # 1. Jadwal Utama Sinyal Pagi (07:45 WIB = 00:45 UTC, Senin - Jumat -> siap sebelum 08:00 WIB)
+    # 1. Jadwal Utama Sinyal Pagi (07:45 WIB = 00:45 UTC, Senin - Jumat)
     - cron: '45 0 * * 1-5'
-    # 2. Cadangan Otomatis Sinyal Pagi (08:15 WIB = 01:15 UTC, Senin - Jumat -> anti-skip jika slot 07:45 antre)
+    # 2. Cadangan Sinyal Pagi (08:15 WIB = 01:15 UTC -> otomatis skip IA jika 07:45 sudah sukses)
     - cron: '15 1 * * 1-5'
-    # 3. Live Market Update & Open 09:00 WIB (Tiap 15 menit jam 09:00 - 15:45 WIB = 02:00 - 08:45 UTC)
-    - cron: '*/15 2-8 * * 1-5'
-    # 4. Update Berita & Makro di Luar Jam Bursa (07:20 WIB & 16:20 - 00:20 WIB, Senin - Jumat)
-    - cron: '20 0,9-17 * * 1-5'
+    # 3. Update Berita & Harga Live Saat Jam Bursa (09:20 - 16:20 WIB = 02:20 - 09:20 UTC)
+    - cron: '20 2-9 * * 1-5'
+    # 4. Update Berita & Makro Luar Jam Bursa (07:20 WIB & 17:20 - 00:20 WIB, Senin - Jumat)
+    - cron: '20 0,10-17 * * 1-5'
     # 5. Update Berita Akhir Pekan (09:20, 13:20, 17:20, 21:20 WIB, Sabtu - Minggu)
     - cron: '20 2,6,10,14 * * 6,0'
 
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Mode eksekusi (auto / full / news_only)'
+        description: 'Mode eksekusi (auto / full / investment / intraday / news_only)'
         required: false
         default: 'auto'
 
@@ -39,5 +39,6 @@ jobs:
 
       - name: Jalankan Engine
         env:
-          INPUT_MODE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.mode || ((github.event.schedule == '45 0 * * 1-5' || github.event.schedule == '15 1 * * 1-5') && 'full' || 'auto') }}
+          INPUT_MODE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.mode || 'auto' }}
+          IS_MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: node engine.js
