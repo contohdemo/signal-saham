@@ -1,6 +1,6 @@
 /* =========================================================
    call you — STAR GROUP | Main Application Logic (app.js)
-   Auto Open 09:00 WIB + Live Moving Chart + Auto TP/SL Lines
+   Anti-Flicker Live Chart + Dynamic Live % + Validated TP/SL
    ========================================================= */
 
 const FIREBASE_WEB_API_KEY = "AIzaSyD8QSMhRk9Unxab2kzND-e8AG6AcO2QIbM";
@@ -20,9 +20,14 @@ let deferredInstallPrompt = null;
 let activeTvChart = null;
 let activeTvSeries = null;
 let activeModalChartMeta = null;
-let liveMarketTick = 0;
 let lastClientSyncMs = 0;
 let isClientSyncRunning = false;
+
+const renderedOnceFlags = {
+  bpjs: false,
+  scalp: false,
+  inv: false
+};
 
 const expandedCards = new Set();
 const chartSignalRegistry = {};
@@ -81,7 +86,7 @@ let historyRawData = null;
 let serverErrorsRaw = null;
 let clientRuntimeErrors = [];
 
-/* ----------------- HELPER & FORMATTER ----------------- */
+/* ----------------- HELPER, FRAKSI BEI & FORMATTER ----------------- */
 
 function escapeHtmlAttr(str) {
   return String(str || "")
@@ -98,6 +103,30 @@ function formatIdr(angka) {
 
 function formatAngkaLokal(angka) {
   return Math.round(Number(angka || 0)).toLocaleString("id-ID");
+}
+
+function formatPersenDinamis(pct) {
+  const num = Number(pct || 0);
+  const clean = Math.abs(num) < 0.005 ? 0 : Number(num.toFixed(2));
+  const prefix = clean > 0 ? "+" : "";
+  return `${prefix}${clean.toFixed(2)}%`;
+}
+
+function getIdxTick(price) {
+  const p = Number(price || 0);
+  if (p < 200) return 1;
+  if (p < 500) return 2;
+  if (p < 2000) return 5;
+  if (p < 5000) return 10;
+  return 25;
+}
+
+function roundToIdxTick(price, mode = "nearest") {
+  const p = Math.max(50, Number(price || 50));
+  const tick = getIdxTick(p);
+  if (mode === "ceil") return Math.ceil(p / tick) * tick;
+  if (mode === "floor") return Math.floor(p / tick) * tick;
+  return Math.round(p / tick) * tick;
 }
 
 function getWIBDate(dateObj = new Date()) {
@@ -175,7 +204,7 @@ function showToast(pesan, tipe = "info") {
   setTimeout(() => el.remove(), 4000);
 }
 
-/* ----------------- LIVE DATA MERGER & CLIENT FALLBACK ----------------- */
+/* ----------------- LIVE DATA MERGER & SCALPING VALIDATOR ----------------- */
 
 function getMergedLiveSignal(item) {
   if (!item || !item.ticker) return item;
@@ -187,16 +216,23 @@ function getMergedLiveSignal(item) {
   const cOpen = Number(cached?.harga_open || 0);
   const cLive = Number(cached?.harga_live || 0);
 
-  const openPx = fbOpen > 0 ? fbOpen : cOpen;
-  const livePx = cLive > 0 ? cLive : (fbLive > 0 ? fbLive : Number(item.harga_close || item.harga_sekarang || 0));
-  const closePrev = Number(item.harga_close || item.harga_sekarang || livePx || 1);
+  const openPx = cOpen > 0 ? cOpen : fbOpen;
+  const closePrev = Number(item.harga_close || item.prev_close || 0);
+  const livePx = cLive > 0 ? cLive : (fbLive > 0 ? fbLive : closePrev);
   const maxEntry = Number(item.max_beli_pagi || item.area_beli_max || closePrev);
   const tp = Number(item.target_tp || item.target_tp1 || 0);
   const sl = Number(item.cut_loss || 0);
 
-  const persenLive = (typeof cached?.persen_live === "number")
-    ? cached.persen_live
-    : (typeof item.persen_live === "number" ? item.persen_live : Number(item.persen_naik || item.persen_harian || 0));
+  let persenLive = Number(item.persen_naik || item.persen_harian || 0);
+  if (cLive > 0 && closePrev > 0) {
+    persenLive = Number((((cLive - closePrev) / closePrev) * 100).toFixed(2));
+  } else if (typeof cached?.persen_live === "number") {
+    persenLive = cached.persen_live;
+  } else if (fbLive > 0 && closePrev > 0 && fbLive !== closePrev) {
+    persenLive = Number((((fbLive - closePrev) / closePrev) * 100).toFixed(2));
+  } else if (typeof item.persen_live === "number") {
+    persenLive = item.persen_live;
+  }
 
   let statusGap = item.status_gap || "MENUNGGU OPEN 09:00";
   let selisihGapPersen = Number(item.selisih_gap_persen || 0);
@@ -211,7 +247,7 @@ function getMergedLiveSignal(item) {
   const lowPx = lowCandidates.length > 0 ? Math.min(...lowCandidates) : livePx;
 
   let statusLiveTpsl = item.status_live_tpsl || "MENUNGGU SESI";
-  if (openPx > 0) {
+  if (openPx > 0 || livePx > 0) {
     if (tp > 0 && highPx >= tp) statusLiveTpsl = "HIT TP";
     else if (sl > 0 && lowPx > 0 && lowPx <= sl) statusLiveTpsl = "HIT SL";
     else statusLiveTpsl = isMarketOpenWIB() ? "LIVE MARKET" : "SESI AKTIF";
@@ -239,10 +275,83 @@ function getMergedLiveSignal(item) {
   };
 }
 
+function getMergedLiveScalp(s) {
+  if (!s || !s.ticker) return s;
+  const tk = String(s.ticker).toUpperCase();
+  const cached = clientLiveCache[tk];
+
+  const basePrice = Number(s.harga_sekarang || 0);
+  const cLive = Number(cached?.harga_live || 0);
+  const livePx = cLive > 0 ? cLive : basePrice;
+
+  // Hitung prevClose dari harga_sekarang dan persen_harian awal jika prev_close tidak tersedia
+  const initPct = Number(s.persen_harian || 0);
+  const inferredPrevClose = Number(s.prev_close || s.harga_close || 0) > 0
+    ? Number(s.prev_close || s.harga_close)
+    : (basePrice > 0 && (1 + initPct / 100) !== 0 ? Math.round(basePrice / (1 + initPct / 100)) : basePrice);
+
+  let persenHarian = initPct;
+  if (cLive > 0 && inferredPrevClose > 0) {
+    persenHarian = Number((((cLive - inferredPrevClose) / inferredPrevClose) * 100).toFixed(2));
+  } else if (typeof cached?.persen_live === "number") {
+    persenHarian = cached.persen_live;
+  }
+
+  // Hitung lonjakan 5m terbaru dari intraday_series jika tersedia
+  let lonjakan5m = Number(s.lonjakan_5m || 0);
+  const intra = (Array.isArray(cached?.intraday_series) && cached.intraday_series.length >= 2)
+    ? cached.intraday_series
+    : (Array.isArray(s.intraday_series) ? s.intraday_series : []);
+  if (intra.length >= 2) {
+    const prevBar = Number(intra[intra.length - 2]?.price || intra[intra.length - 2] || 0);
+    const lastBar = Number(intra[intra.length - 1]?.price || intra[intra.length - 1] || 0);
+    if (prevBar > 0 && lastBar > 0) {
+      lonjakan5m = Number((((lastBar - prevBar) / prevBar) * 100).toFixed(2));
+    }
+  }
+
+  // Validasi & kalibrasi TP / SL agar Risk:Reward minimal 1 : 1.5 sesuai fraksi BEI
+  const entry = roundToIdxTick(Number(s.area_beli_max || livePx || basePrice), "ceil");
+  let sl = roundToIdxTick(Number(s.cut_loss || 0), "floor");
+  let tp1 = roundToIdxTick(Number(s.target_tp1 || 0), "ceil");
+  let tp2 = roundToIdxTick(Number(s.target_tp2 || 0), "ceil");
+
+  const tick = getIdxTick(entry);
+  if (sl <= 0 || sl >= entry) {
+    sl = roundToIdxTick(entry * 0.985, "floor");
+    if (sl >= entry) sl = Math.max(50, entry - tick * 2);
+  }
+
+  const risk = Math.max(tick, entry - sl);
+  const minReward = Math.ceil((risk * 1.5) / tick) * tick;
+
+  if (tp1 <= entry || (tp1 - entry) < minReward) {
+    tp1 = entry + minReward;
+  }
+  if (tp2 <= tp1) {
+    tp2 = tp1 + Math.max(tick * 2, Math.ceil((risk * 1.0) / tick) * tick);
+  }
+
+  return {
+    ...s,
+    harga_sekarang: livePx,
+    harga_open: Number(cached?.harga_open || s.harga_open || 0),
+    persen_harian: persenHarian,
+    lonjakan_5m: lonjakan5m,
+    area_beli_max: entry,
+    target_tp1: tp1,
+    target_tp2: tp2,
+    cut_loss: sl,
+    intraday_series: intra
+  };
+}
+
 async function fetchYahooLiveBrowser(ticker, fallbackClose = 0) {
-  const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker + ".JK")}?range=1d&interval=5m`;
+  const cb = Date.now();
+  const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker + ".JK")}?range=1d&interval=5m&_cb=${cb}`;
   const candidates = [
     targetUrl,
+    `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
     `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
   ];
 
@@ -250,7 +359,7 @@ async function fetchYahooLiveBrowser(ticker, fallbackClose = 0) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 5000);
-      const res = await fetch(url, { signal: controller.signal });
+      const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
       clearTimeout(timer);
       if (!res.ok) continue;
 
@@ -326,27 +435,49 @@ async function sinkronkanLiveMarketClient(force = false) {
   const now = Date.now();
   if (!force && now - lastClientSyncMs < 15000) return;
 
-  const bpjsList = Array.isArray(appState.daftar_sinyal) ? appState.daftar_sinyal : [];
-  if (bpjsList.length === 0) return;
+  // Kumpulkan ticker unik dari BPJS, Radar Scalping, dan Investment
+  const tickerMap = new Map();
+  (appState.daftar_sinyal || []).slice(0, 6).forEach(sig => {
+    if (sig?.ticker) tickerMap.set(String(sig.ticker).toUpperCase(), Number(sig.harga_close || 0));
+  });
+  (scalpState.daftar_scalping || []).slice(0, 8).forEach(sc => {
+    if (sc?.ticker && !tickerMap.has(String(sc.ticker).toUpperCase())) {
+      const p = Number(sc.harga_sekarang || 0);
+      const pct = Number(sc.persen_harian || 0);
+      const prev = Number(sc.prev_close || sc.harga_close || 0) || (p > 0 && (1 + pct / 100) !== 0 ? Math.round(p / (1 + pct / 100)) : p);
+      tickerMap.set(String(sc.ticker).toUpperCase(), prev);
+    }
+  });
+  (investmentState.daftar_investment || []).slice(0, 4).forEach(inv => {
+    if (inv?.ticker && !tickerMap.has(String(inv.ticker).toUpperCase())) {
+      tickerMap.set(String(inv.ticker).toUpperCase(), Number(inv.harga_close || 0));
+    }
+  });
+
+  if (tickerMap.size === 0) return;
 
   isClientSyncRunning = true;
   lastClientSyncMs = now;
 
   try {
-    let anyUpdated = false;
+    let anyChanged = false;
     await Promise.all(
-      bpjsList.slice(0, 6).map(async (sig) => {
-        if (!sig || !sig.ticker) return;
-        const fresh = await fetchYahooLiveBrowser(sig.ticker, Number(sig.harga_close || 0));
+      Array.from(tickerMap.entries()).map(async ([tk, prevClose]) => {
+        const fresh = await fetchYahooLiveBrowser(tk, prevClose);
         if (fresh) {
-          clientLiveCache[String(sig.ticker).toUpperCase()] = fresh;
-          anyUpdated = true;
+          const old = clientLiveCache[tk];
+          if (!old || old.harga_live !== fresh.harga_live || old.persen_live !== fresh.persen_live || old.harga_open !== fresh.harga_open) {
+            anyChanged = true;
+          }
+          clientLiveCache[tk] = fresh;
         }
       })
     );
 
-    if (anyUpdated) {
-      renderKartu();
+    if (anyChanged) {
+      renderKartu(true);
+      renderScalping(true);
+      renderInvestment(true);
       perbaruiModalChartLive();
     }
   } finally {
@@ -384,7 +515,7 @@ function extractSeriesArray(rawSeries) {
 function buatChartSinyalSVG(uidKey, opts = {}) {
   const ticker = String(opts.ticker || "IDX");
   const pct = Number(opts.pct || 0);
-  const tone = opts.tone || (pct < -1.5 ? "rose" : "mint");
+  const tone = opts.tone || (pct < -0.5 ? "rose" : "mint");
   const heightClass = opts.compact ? "h-16" : "h-24";
   const marketOpen = isMarketOpenWIB();
   const intraVals = extractSeriesArray(opts.intradaySeries);
@@ -409,17 +540,10 @@ function buatChartSinyalSVG(uidKey, opts = {}) {
   if (externalSeries.length >= 2) {
     const sliced = externalSeries.slice(-numPts);
     while (sliced.length < numPts) sliced.unshift(sliced[0]);
-    rawVals = sliced.map((val, idx) => {
-      if (marketOpen && idx === sliced.length - 1) {
-        const pulse = Math.sin((liveMarketTick + idx) * 1.35) * Math.max(1, val * 0.0035);
-        return Math.max(1, val + pulse);
-      }
-      return val;
-    });
+    rawVals = sliced;
   } else {
     let seed = 0;
-    const tickOffset = marketOpen ? (liveMarketTick % 120) : 0;
-    const seedStr = `${ticker}_${opts.price || 100}_${pct}_${tickOffset}`;
+    const seedStr = `${ticker}_${opts.price || 100}_${pct}`;
     for (let i = 0; i < seedStr.length; i++) {
       seed = (seed * 31 + seedStr.charCodeAt(i)) % 10007;
     }
@@ -437,14 +561,9 @@ function buatChartSinyalSVG(uidKey, opts = {}) {
       rawVals.push(cur);
     }
 
-    if (marketOpen) {
-      const liveSwing = Math.sin(liveMarketTick * 1.45) * 9;
-      rawVals[numPts - 1] = Math.max(14, Math.min(90, rawVals[numPts - 2] + liveSwing));
-    } else {
-      rawVals[numPts - 1] = pct >= 0
-        ? Math.max(66, Math.min(86, rawVals[numPts - 2] + 6))
-        : Math.max(16, Math.min(38, rawVals[numPts - 2] - 5));
-    }
+    rawVals[numPts - 1] = pct >= 0
+      ? Math.max(66, Math.min(86, rawVals[numPts - 2] + 6))
+      : Math.max(16, Math.min(38, rawVals[numPts - 2] - 5));
   }
 
   const minV = Math.min(...rawVals);
@@ -488,7 +607,7 @@ function buatChartSinyalSVG(uidKey, opts = {}) {
         <path d="${areaPath}" fill="url(#${gradId})" />
         <path d="${linePath}" fill="none" stroke="${strokeColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
         <circle cx="${lastPt.x}" cy="${lastPt.y}" r="3.5" fill="${strokeColor}" />
-        <circle cx="${lastPt.x}" cy="${lastPt.y}" r="${marketOpen ? '9' : '7'}" fill="${strokeColor}" fill-opacity="${marketOpen ? '0.35' : '0.22'}" />
+        <circle cx="${lastPt.x}" cy="${lastPt.y}" r="7" fill="${strokeColor}" fill-opacity="0.24" />
       </svg>
     </div>`;
 }
@@ -510,26 +629,30 @@ function perbaruiModalChartLive() {
     ticker: tk,
     harga_close: activeModalChartMeta.close,
     harga_live: activeModalChartMeta.live,
-    harga_open: activeModalChartMeta.open
+    harga_open: activeModalChartMeta.open,
+    persen_naik: activeModalChartMeta.pct
   });
 
-  const basePx = Number(liveObj.harga_live || activeModalChartMeta.close || 100);
-  const jitter = isMarketOpenWIB()
-    ? Math.round(Math.sin(liveMarketTick * 1.4) * Math.max(1, basePx * 0.0025))
-    : 0;
-  const liveVal = Math.max(1, basePx + jitter);
+  const liveVal = Math.max(1, Number(liveObj.harga_live || activeModalChartMeta.close || 100));
+  const livePct = Number(liveObj.persen_live ?? activeModalChartMeta.pct ?? 0);
 
-  try {
-    activeTvSeries.update({
-      time: activeModalChartMeta.lastTime,
-      value: liveVal
-    });
-  } catch (_) {}
+  if (activeModalChartMeta.lastRenderedVal !== liveVal) {
+    activeModalChartMeta.lastRenderedVal = liveVal;
+    try {
+      activeTvSeries.update({
+        time: activeModalChartMeta.lastTime,
+        value: liveVal
+      });
+    } catch (_) {}
+  }
 
   const subEl = document.getElementById("chart-modal-subtitle");
-  if (subEl && isMarketOpenWIB()) {
-    const openInfo = liveObj.harga_open > 0 ? ` • Open 09:00: ${formatIdr(liveObj.harga_open)}` : "";
-    subEl.textContent = `LIVE ${formatIdr(liveVal)}${openInfo} • ${activeModalChartMeta.baseSubtitle}`;
+  if (subEl) {
+    const pctText = formatPersenDinamis(livePct);
+    const openInfo = liveObj.harga_open > 0 ? ` • Open: ${formatIdr(liveObj.harga_open)}` : "";
+    subEl.textContent = isMarketOpenWIB()
+      ? `LIVE ${formatIdr(liveVal)} (${pctText})${openInfo} • ${activeModalChartMeta.baseSubtitle}`
+      : `${formatIdr(liveVal)} (${pctText})${openInfo} • ${activeModalChartMeta.baseSubtitle}`;
   }
 }
 
@@ -540,23 +663,25 @@ function bukaModalChart(sinyal) {
     harga_close: sinyal.close,
     harga_live: sinyal.live,
     harga_open: sinyal.open,
+    persen_naik: sinyal.pct,
     intraday_series: sinyal.intradaySeries,
     riwayat_harga: sinyal.series
   });
 
   const entry = Number(sinyal.entry || sinyal.close || 100);
-  const tp = Number(sinyal.tp || Math.round(entry * 1.03));
-  const sl = Number(sinyal.sl || Math.round(entry * 0.98));
+  const tp = Number(sinyal.tp || roundToIdxTick(entry * 1.03, "ceil"));
+  const sl = Number(sinyal.sl || roundToIdxTick(entry * 0.98, "floor"));
   const closePrice = Number(merged.harga_live || sinyal.close || entry);
   const openPrice = Number(merged.harga_open || sinyal.open || 0);
+  const livePct = Number(merged.persen_live ?? sinyal.pct ?? 0);
   const badgeText = sinyal.badge || "BUY";
-  const baseSubtitle = sinyal.subtitle || "Visualisasi Garis Level Entry, Target TP, & Cut Loss SL";
+  const baseSubtitle = sinyal.subtitle || "Garis Level Entry, Target TP, & Cut Loss SL";
 
   document.getElementById("chart-modal-ticker").textContent = `IDX:${ticker}`;
   document.getElementById("chart-modal-badge").textContent = badgeText;
   document.getElementById("chart-modal-subtitle").textContent = isMarketOpenWIB()
-    ? `LIVE ${formatIdr(closePrice)}${openPrice > 0 ? ` • Open 09:00: ${formatIdr(openPrice)}` : ""} • ${baseSubtitle}`
-    : `${openPrice > 0 ? `Open 09:00: ${formatIdr(openPrice)} • ` : ""}${baseSubtitle}`;
+    ? `LIVE ${formatIdr(closePrice)} (${formatPersenDinamis(livePct)})${openPrice > 0 ? ` • Open: ${formatIdr(openPrice)}` : ""} • ${baseSubtitle}`
+    : `${formatIdr(closePrice)} (${formatPersenDinamis(livePct)})${openPrice > 0 ? ` • Open: ${formatIdr(openPrice)}` : ""} • ${baseSubtitle}`;
   document.getElementById("chart-modal-tp").textContent = formatIdr(tp);
   document.getElementById("chart-modal-entry").textContent = formatIdr(entry);
   document.getElementById("chart-modal-sl").textContent = formatIdr(sl);
@@ -619,6 +744,9 @@ function bukaModalChart(sinyal) {
         time: nowSec - (sliced.length - 1 - i) * 300,
         value: Math.max(1, Math.round(val))
       }));
+      if (points[points.length - 1].value !== Math.round(closePrice)) {
+        points[points.length - 1].value = Math.max(1, Math.round(closePrice));
+      }
     } else {
       let seed = 0;
       for (let i = 0; i < ticker.length; i++) seed = (seed * 31 + ticker.charCodeAt(i)) % 9973;
@@ -644,8 +772,10 @@ function bukaModalChart(sinyal) {
       close: Number(sinyal.close || closePrice),
       live: closePrice,
       open: openPrice,
+      pct: livePct,
       baseSubtitle,
-      lastTime: points[points.length - 1]?.time || nowSec
+      lastTime: points[points.length - 1]?.time || nowSec,
+      lastRenderedVal: Math.max(1, Math.round(closePrice))
     };
 
     areaSeries.createPriceLine({
@@ -955,6 +1085,11 @@ function evaluasiKelayakanBPJS(item) {
 
 function evaluasiKelayakanScalp(s) {
   const wrStat = getStatistikWinrateEmiten(s.ticker);
+  const lonjakan5m = Number(s.lonjakan_5m || 0);
+  const persenHarian = Number(s.persen_harian || 0);
+
+  // Blokir sinyal palsu jika momentum 5 menit tidak naik atau harga harian melemah tajam
+  const momentumValid = lonjakan5m > 0 && persenHarian >= -0.5;
 
   let ptsWinrate = 24;
   if (wrStat.hasHistory) {
@@ -967,7 +1102,7 @@ function evaluasiKelayakanScalp(s) {
   const volPts = relVol >= 2.0
     ? Math.min(18, 13 + ((relVol - 2.0) / 3.0) * 5)
     : Math.max(0, (relVol / 2.0) * 9);
-  const ptsMomentum = statusBonus + volPts;
+  const ptsMomentum = momentumValid ? (statusBonus + volPts) : 0;
 
   const ptsVwap = s.above_vwap ? 20 : 5;
 
@@ -978,7 +1113,7 @@ function evaluasiKelayakanScalp(s) {
 
   const skor = Math.round(ptsWinrate + ptsMomentum + ptsVwap + ptsLikuiditas);
   const lolosWinrate = !wrStat.hasHistory || wrStat.winrate >= 70;
-  const layak = lolosWinrate && skor >= 75;
+  const layak = momentumValid && lolosWinrate && skor >= 75;
 
   return { skor, layak, wrStat };
 }
@@ -1286,6 +1421,7 @@ function mulaiRealtimeDatabaseListeners(user) {
       scalpState = data;
     }
     renderScalping();
+    sinkronkanLiveMarketClient(false);
     if (isAdminUser) renderAdminMonitor();
   }, (err) => {
     if (isLoggingOut || !currentUser || !firebase.auth().currentUser) return;
@@ -1299,6 +1435,7 @@ function mulaiRealtimeDatabaseListeners(user) {
       investmentState = data;
     }
     renderInvestment();
+    sinkronkanLiveMarketClient(false);
     if (isAdminUser) renderAdminMonitor();
   }, (err) => {
     if (isLoggingOut || !currentUser || !firebase.auth().currentUser) return;
@@ -1309,8 +1446,8 @@ function mulaiRealtimeDatabaseListeners(user) {
     if (isLoggingOut || !currentUser) return;
     historyRawData = snap.val();
     renderHistory();
-    renderKartu();
-    renderScalping();
+    renderKartu(true);
+    renderScalping(true);
   }, (err) => {
     if (isLoggingOut || !currentUser || !firebase.auth().currentUser) return;
     catatClientError("BPJS", "Gagal membaca node bpjs_history", err.message);
@@ -1323,8 +1460,8 @@ function mulaiRealtimeDatabaseListeners(user) {
       newsState = data;
       perbaruiTampilanBeritaDanMakro();
       perbaruiTampilanSinyal();
-      renderScalping();
-      renderInvestment();
+      renderScalping(true);
+      renderInvestment(true);
       if (isAdminUser) renderAdminMonitor();
     }
   }, (err) => {
@@ -1823,7 +1960,7 @@ function renderAdminMonitor() {
       ? "bg-rose-500/15 text-rose-400 border-rose-500/40"
       : "bg-amber-500/15 text-amber-300 border-amber-500/40";
     return `
-      <div class="bg-canvas border ${isErr ? 'border-rose-500/40' : 'border-amber-500/35'} rounded-2xl p-3.5 space-y-1.5 animate-card">
+      <div class="bg-canvas border ${isErr ? 'border-rose-500/40' : 'border-amber-500/35'} rounded-2xl p-3.5 space-y-1.5">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${badgeLevel}">${err.level}</span>
@@ -1839,7 +1976,7 @@ function renderAdminMonitor() {
 
 /* ----------------- RENDER: INVESTMENT (+50%) ----------------- */
 
-function renderInvestment() {
+function renderInvestment(silentUpdate = false) {
   const container = document.getElementById("container-investment");
   const badgeEl = document.getElementById("badge-investment");
   const tglEl = document.getElementById("inv-tanggal-bursa");
@@ -1848,6 +1985,7 @@ function renderInvestment() {
   const katalisBox = document.getElementById("box-katalis-korporasi");
   if (!container) return;
 
+  const animClass = !silentUpdate && !renderedOnceFlags.inv ? " animate-card" : "";
   const listRaw = Array.isArray(investmentState.daftar_investment) ? investmentState.daftar_investment : [];
   if (badgeEl) badgeEl.textContent = String(listRaw.length);
 
@@ -1903,7 +2041,9 @@ function renderInvestment() {
         </p>
       </div>`;
   } else {
-    container.innerHTML = filtered.map((item, idx) => {
+    renderedOnceFlags.inv = true;
+    container.innerHTML = filtered.map((rawItem, idx) => {
+      const item = getMergedLiveSignal(rawItem);
       const isHigh = String(item.status_kelayakan || "").toUpperCase().includes("HIGH");
       const badgeKelayakan = isHigh
         ? "bg-[#00D67E] text-[#05140E] border-[#00D67E]"
@@ -1919,12 +2059,13 @@ function renderInvestment() {
       const series = item.riwayat_harga || null;
       const intradaySeries = item.intraday_series || item.series_intraday || null;
       const livePx = Number(item.harga_live || item.harga_close || 0);
+      const livePct = Number(item.persen_live ?? item.ret_3m_pct ?? item.persen_naik ?? 0);
 
       const chartHtml = buatChartSinyalSVG(`inv_${item.ticker}_${idx}`, {
         ticker: item.ticker,
         price: livePx,
-        pct: Number(item.ret_3m_pct ?? item.persen_naik ?? 5),
-        tone: "mint",
+        pct: livePct,
+        tone: livePct < -0.5 ? "rose" : "mint",
         series,
         intradaySeries,
         signalPayload: {
@@ -1934,6 +2075,7 @@ function renderInvestment() {
           close: item.harga_close,
           live: livePx,
           open: item.harga_open || 0,
+          pct: livePct,
           entry: item.area_akumulasi_max || item.harga_close,
           tp: item.target_tp_50,
           sl: item.batas_invalidasi_sl,
@@ -1944,7 +2086,7 @@ function renderInvestment() {
       });
 
       return `
-        <article class="signal-card bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3.5 animate-card flex flex-col justify-between">
+        <article class="signal-card bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3.5${animClass} flex flex-col justify-between">
           <div class="space-y-3.5">
             <div class="flex items-start justify-between gap-2.5">
               <div class="flex items-center gap-3 min-w-0">
@@ -1954,6 +2096,7 @@ function renderInvestment() {
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <h3 class="text-lg font-extrabold font-mono text-white tracking-tight">${item.ticker}</h3>
+                    <span class="text-xs font-mono font-bold ${livePct >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${formatPersenDinamis(livePct)}</span>
                     <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono font-bold text-[#00D67E]">SKOR ${item.skor_multibagger || 75}/100</span>
                   </div>
                   <p class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtmlAttr(item.label_pilar || "Katalis Korporasi")} • ${escapeHtmlAttr(item.horizon_estimasi || "2 - 6 Bulan")}</p>
@@ -2176,7 +2319,7 @@ function perbaruiTampilanBeritaDanMakro() {
       : buatBannerFallbackBerita(isShock, isPos, sumberText, false);
 
     return `
-      <article class="group bg-surface border border-stroke rounded-2xl overflow-hidden flex flex-col justify-between animate-card">
+      <article class="group bg-surface border border-stroke rounded-2xl overflow-hidden flex flex-col justify-between">
         <div>
           <div class="relative h-44 w-full bg-canvas border-b border-stroke overflow-hidden">
             ${mediaHeaderHtml}
@@ -2230,7 +2373,7 @@ function perbaruiTampilanSinyal() {
   renderFunnel();
 }
 
-function renderRekomendasiScalping(listByPrice) {
+function renderRekomendasiScalping(listByPrice, animClass = "") {
   const box = document.getElementById("box-rekomendasi-scalp");
   if (!box) return;
 
@@ -2267,7 +2410,7 @@ function renderRekomendasiScalping(listByPrice) {
     <div class="flex items-end justify-between px-1">
       <div>
         <h3 class="text-base font-extrabold text-white">Rekomendasi Utama Scalping</h3>
-        <p class="text-xs text-slate-400">Setup Intraday Skor ≥ 75/100</p>
+        <p class="text-xs text-slate-400">Setup Intraday Skor ≥ 75/100 (R:R ≥ 1 : 1,5)</p>
       </div>
       <span class="px-2.5 py-0.5 rounded-full bg-[#0D2B20] border border-[#1B4B39] text-[10px] font-mono font-bold text-[#00D67E]">
         ${candidates.length} PILIHAN
@@ -2281,11 +2424,12 @@ function renderRekomendasiScalping(listByPrice) {
         const itemCallDate = s.tanggal_call || callDate;
         const itemCallTime = s.jam_call || callTime;
         const series = s.series_intraday || s.riwayat_harga || null;
+        const livePct = Number(s.persen_harian || 0);
         const chartHtml = buatChartSinyalSVG(`scalp_rec_${s.ticker}_${idx}`, {
           ticker: s.ticker,
           price: s.harga_sekarang,
-          pct: Number(s.lonjakan_5m || s.persen_harian || 2),
-          tone: "mint",
+          pct: livePct,
+          tone: livePct < 0 ? "rose" : "mint",
           compact: true,
           series,
           intradaySeries: s.intraday_series || s.series_intraday || null,
@@ -2296,6 +2440,7 @@ function renderRekomendasiScalping(listByPrice) {
             close: s.harga_sekarang,
             live: s.harga_sekarang,
             open: s.harga_open || 0,
+            pct: livePct,
             entry: s.area_beli_max,
             tp: s.target_tp1,
             sl: s.cut_loss,
@@ -2305,7 +2450,7 @@ function renderRekomendasiScalping(listByPrice) {
           }
         });
         return `
-          <div class="signal-card bg-surface border border-[#1E4A39] rounded-2xl p-4 space-y-3 animate-card">
+          <div class="signal-card bg-surface border border-[#1E4A39] rounded-2xl p-4 space-y-3${animClass}">
             <div class="flex items-start justify-between gap-2.5">
               <div class="flex items-center gap-3 min-w-0">
                 <div class="h-10 w-10 shrink-0 rounded-xl bg-white text-[#080D0B] font-mono font-extrabold text-xs flex items-center justify-center">
@@ -2314,6 +2459,7 @@ function renderRekomendasiScalping(listByPrice) {
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-lg font-extrabold font-mono text-white">${s.ticker}</span>
+                    <span class="text-xs font-mono font-bold ${livePct >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${formatPersenDinamis(livePct)}</span>
                     <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono text-[#00D67E]">${wrLabel}</span>
                   </div>
                   <p class="text-[11px] font-mono text-slate-400 truncate">${itemCallDate} • ${itemCallTime} • Vol ${s.lonjakan_volume}x</p>
@@ -2343,7 +2489,7 @@ function renderRekomendasiScalping(listByPrice) {
     </div>`;
 }
 
-function renderScalping() {
+function renderScalping(silentUpdate = false) {
   const container = document.getElementById("container-scalping");
   const badgeSession = document.getElementById("scalp-session-badge");
   const updatedEl = document.getElementById("scalp-updated-wib");
@@ -2352,8 +2498,11 @@ function renderScalping() {
   const liveDot = document.getElementById("scalp-live-dot");
   if (!container) return;
 
+  const animClass = !silentUpdate && !renderedOnceFlags.scalp ? " animate-card" : "";
   const isLive = scalpState.session_code === "SESI_1" || scalpState.session_code === "SESI_2";
-  const listRaw = Array.isArray(scalpState.daftar_scalping) ? scalpState.daftar_scalping : [];
+  const listRaw = Array.isArray(scalpState.daftar_scalping)
+    ? scalpState.daftar_scalping.map(getMergedLiveScalp)
+    : [];
 
   if (badgeSession) {
     badgeSession.textContent = scalpState.session_label || "MENUNGGU SESI BURSA";
@@ -2392,7 +2541,7 @@ function renderScalping() {
     return maxHargaFilter === 0 || (harga > 0 && harga <= maxHargaFilter);
   });
 
-  renderRekomendasiScalping(listByPrice);
+  renderRekomendasiScalping(listByPrice, animClass);
 
   const filterVal = document.getElementById("filter-scalp-status")?.value || "ALL";
   const list = listByPrice.filter(s => filterVal === "ALL" || s.status_scalp === filterVal);
@@ -2413,35 +2562,44 @@ function renderScalping() {
     return;
   }
 
+  renderedOnceFlags.scalp = true;
   container.innerHTML = list.map((s, idx) => {
     const isHot = s.status_scalp === "HOT BREAKOUT";
     const isReady = s.status_scalp === "SCALP READY";
-    const badgeStyle = isHot
+    const ev = evaluasiKelayakanScalp(s);
+
+    const badgeStyle = !ev.layak
+      ? "bg-rose-500/15 text-rose-400 border-rose-500/40"
+      : isHot
       ? "bg-[#00D67E] text-[#05140E] border-[#00D67E]"
       : isReady
       ? "bg-[#0D2B20] text-[#00D67E] border-[#1B4B39]"
       : "bg-elevated text-amber-300 border-stroke";
 
-    const harga = s.harga_sekarang || 1;
+    const badgeText = !ev.layak ? "HOLD / WAIT" : (isHot ? "BUY HOT" : s.status_scalp);
+    const harga = Number(s.harga_sekarang || 1);
+    const livePct = Number(s.persen_harian || 0);
+    const m5Pct = Number(s.lonjakan_5m || 0);
+    const m5Label = `${m5Pct >= 0 ? "+" : ""}${m5Pct.toFixed(2)}%`;
     const itemCallDate = s.tanggal_call || callDate;
     const itemCallTime = s.jam_call || callTime;
-    const ev = evaluasiKelayakanScalp(s);
     const series = s.series_intraday || s.riwayat_harga || null;
 
     const chartHtml = buatChartSinyalSVG(`scalp_${s.ticker}_${idx}`, {
       ticker: s.ticker,
       price: harga,
-      pct: Number(s.lonjakan_5m || s.persen_harian || 1.5),
-      tone: isHot || isReady ? "mint" : "amber",
+      pct: livePct,
+      tone: livePct < 0 ? "rose" : (isHot || isReady ? "mint" : "amber"),
       series,
       intradaySeries: s.intraday_series || s.series_intraday || null,
       signalPayload: {
         ticker: s.ticker,
-        badge: isHot ? "BUY HOT" : s.status_scalp,
+        badge: badgeText,
         subtitle: `Scalping Intraday • Vol ${s.lonjakan_volume}x • VWAP ${s.vwap}`,
         close: harga,
         live: harga,
         open: s.harga_open || 0,
+        pct: livePct,
         entry: s.area_beli_max,
         tp: s.target_tp1,
         sl: s.cut_loss,
@@ -2452,7 +2610,7 @@ function renderScalping() {
     });
 
     return `
-      <article class="signal-card bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3.5 animate-card">
+      <article class="signal-card bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3.5${animClass}">
         <div class="flex justify-between items-start gap-2.5">
           <div class="flex items-center gap-3 min-w-0">
             <div class="h-10 w-10 shrink-0 rounded-xl bg-white text-[#080D0B] font-mono font-extrabold text-xs flex items-center justify-center shadow-sm">
@@ -2461,14 +2619,15 @@ function renderScalping() {
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <h3 class="text-lg font-extrabold font-mono text-white tracking-tight">${s.ticker}</h3>
-                <span class="text-xs font-mono font-bold ${s.persen_harian >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${s.persen_harian >= 0 ? '+' : ''}${s.persen_harian}%</span>
+                <span class="text-xs font-mono font-bold ${livePct >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${formatPersenDinamis(livePct)}</span>
+                <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono text-slate-200">${formatIdr(harga)}</span>
               </div>
-              <p class="text-[11px] font-mono text-slate-400 truncate">
-                5m: +${s.lonjakan_5m}% • Vol ${s.lonjakan_volume}x • VWAP ${s.vwap}
+              <p class="text-[11px] font-mono text-slate-400 truncate mt-0.5">
+                5m: <span class="${m5Pct >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${m5Label}</span> • Vol ${s.lonjakan_volume}x • VWAP ${s.vwap}
               </p>
             </div>
           </div>
-          <span class="px-3 py-1 text-[10px] font-mono font-extrabold rounded-lg border shrink-0 ${badgeStyle}">${isHot ? "BUY HOT" : s.status_scalp}</span>
+          <span class="px-3 py-1 text-[10px] font-mono font-extrabold rounded-lg border shrink-0 ${badgeStyle}">${badgeText}</span>
         </div>
 
         ${chartHtml}
@@ -2477,7 +2636,7 @@ function renderScalping() {
           <div>
             <span class="text-[11px] text-slate-400 block">Entry (Max)</span>
             <strong class="text-white text-sm font-extrabold block mt-0.5">${formatIdr(s.area_beli_max)}</strong>
-            <span class="text-[9px] text-slate-500">Last ${formatIdr(harga)}</span>
+            <span class="text-[9px] text-slate-400">Live ${formatIdr(harga)}</span>
           </div>
           <div>
             <span class="text-[11px] text-slate-400 block mb-1">Target TP</span>
@@ -2513,17 +2672,18 @@ function renderScalping() {
 }
 
 function salinSinyalScalping(ticker) {
-  const s = (scalpState.daftar_scalping || []).find(x => x.ticker === ticker);
-  if (!s) return;
+  const raw = (scalpState.daftar_scalping || []).find(x => x.ticker === ticker);
+  if (!raw) return;
+  const s = getMergedLiveScalp(raw);
   const ev = evaluasiKelayakanScalp(s);
   const teks = [
     `RADAR SCALPING LIVE — call you (STAR GROUP)`,
     `Tanggal Call: ${s.tanggal_call || scalpState.tanggal || '-'} (${s.jam_call || scalpState.updated_wib || '-'})`,
     `Emiten: ${s.ticker} [${s.status_scalp} • Skor ${ev.skor}/100]`,
-    `Harga Call: ${formatIdr(s.harga_sekarang)} (${s.persen_harian >= 0 ? '+' : ''}${s.persen_harian}% | 5m: +${s.lonjakan_5m}% | Vol: ${s.lonjakan_volume}x)`,
+    `Harga Live: ${formatIdr(s.harga_sekarang)} (${formatPersenDinamis(s.persen_harian)} | 5m: ${s.lonjakan_5m >= 0 ? '+' : ''}${s.lonjakan_5m}% | Vol: ${s.lonjakan_volume}x)`,
     `Batas Max Beli: ${formatIdr(s.area_beli_max)}`,
-    `TP1 (+1.5%): ${formatIdr(s.target_tp1)} | TP2 (+2.5%): ${formatIdr(s.target_tp2)}`,
-    `Cut Loss / SL (-1.5%): ${formatIdr(s.cut_loss)}`,
+    `TP1: ${formatIdr(s.target_tp1)} | TP2: ${formatIdr(s.target_tp2)}`,
+    `Cut Loss / SL: ${formatIdr(s.cut_loss)}`,
     `Catatan: ${s.catatan}`
   ].join("\n");
   navigator.clipboard.writeText(teks);
@@ -2660,7 +2820,7 @@ function renderHistory() {
       : "bg-elevated text-slate-300 border-stroke";
 
     return `
-      <article class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3 animate-card">
+      <article class="bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex items-start justify-between gap-2">
           <div class="flex items-center gap-3">
             <div class="h-9 w-9 shrink-0 rounded-xl bg-white text-[#080D0B] font-mono font-extrabold text-[11px] flex items-center justify-center">
@@ -2744,7 +2904,7 @@ function gantiMenu(tab) {
       }
     }
   });
-  if (tab === "investment") renderInvestment();
+  if (tab === "investment") renderInvestment(true);
   if (tab === "admin" && isAdminUser) renderAdminMonitor();
 }
 
@@ -2763,7 +2923,7 @@ function toggleDetailEmiten(ticker) {
   } else {
     expandedCards.add(ticker);
   }
-  renderKartu();
+  renderKartu(true);
 }
 
 function salinPlanEmiten(ticker) {
@@ -2819,7 +2979,7 @@ function cekGapOpen() {
 
 /* ----------------- RENDER: BPJS KARTU & FUNNEL ----------------- */
 
-function renderRekomendasiBPJS(listByPrice) {
+function renderRekomendasiBPJS(listByPrice, animClass = "") {
   const box = document.getElementById("box-rekomendasi-bpjs");
   if (!box) return;
 
@@ -2871,12 +3031,13 @@ function renderRekomendasiBPJS(listByPrice) {
         const intradaySeries = item.intraday_series || null;
         const livePx = Number(item.harga_live || item.harga_close || 0);
         const openPx = Number(item.harga_open || 0);
+        const livePct = Number(item.persen_live ?? item.persen_naik ?? 0);
 
         const chartHtml = buatChartSinyalSVG(`bpjs_rec_${item.ticker}_${idx}`, {
           ticker: item.ticker,
           price: livePx,
-          pct: Number(item.persen_live ?? item.persen_naik ?? 1.5),
-          tone: "mint",
+          pct: livePct,
+          tone: livePct < 0 ? "rose" : "mint",
           compact: true,
           series,
           intradaySeries,
@@ -2887,6 +3048,7 @@ function renderRekomendasiBPJS(listByPrice) {
             close: item.harga_close,
             live: livePx,
             open: openPx,
+            pct: livePct,
             entry: item.max_beli_pagi,
             tp: item.target_tp,
             sl: item.cut_loss,
@@ -2896,7 +3058,7 @@ function renderRekomendasiBPJS(listByPrice) {
           }
         });
         return `
-          <div class="signal-card bg-surface border border-[#1F4E3C] rounded-2xl p-4 sm:p-5 space-y-3.5 animate-card">
+          <div class="signal-card bg-surface border border-[#1F4E3C] rounded-2xl p-4 sm:p-5 space-y-3.5${animClass}">
             <div class="flex items-start justify-between gap-2.5">
               <div class="flex items-center gap-3 min-w-0">
                 <div class="h-10 w-10 shrink-0 rounded-xl bg-white text-[#080D0B] font-mono font-extrabold text-xs flex items-center justify-center shadow-sm">
@@ -2905,6 +3067,7 @@ function renderRekomendasiBPJS(listByPrice) {
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-lg font-extrabold font-mono text-white">${item.ticker}</span>
+                    <span class="text-xs font-mono font-bold ${livePct >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${formatPersenDinamis(livePct)}</span>
                     <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono text-[#00D67E]">${wrLabel}</span>
                   </div>
                   <p class="text-[11px] text-slate-400 truncate mt-0.5">
@@ -2942,22 +3105,23 @@ function renderRekomendasiBPJS(listByPrice) {
     </div>`;
 }
 
-function renderKartu() {
+function renderKartu(silentUpdate = false) {
   const container = document.getElementById("container-sinyal");
   const isHalted = Boolean(appState.shock_halt || newsState.shock_halt);
+  const animClass = !silentUpdate && !renderedOnceFlags.bpjs ? " animate-card" : "";
 
   const listByPrice = (appState.daftar_sinyal || []).filter(item => {
     const harga = Number(item.harga_close || 0);
     return maxHargaFilter === 0 || (harga > 0 && harga <= maxHargaFilter);
   });
 
-  renderRekomendasiBPJS(listByPrice);
+  renderRekomendasiBPJS(listByPrice, animClass);
 
   if (isHalted) {
     const countEl = document.getElementById("count-reguler-bpjs");
     if (countEl) countEl.textContent = "0 emiten (HALT)";
     container.innerHTML = `
-      <div class="bg-surface border border-rose-500/40 rounded-2xl p-8 text-center space-y-3 animate-card">
+      <div class="bg-surface border border-rose-500/40 rounded-2xl p-8 text-center space-y-3">
         <span class="inline-block px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs font-mono font-bold">
           ENTRY PAGI DINONAKTIFKAN SEMENTARA
         </span>
@@ -2995,6 +3159,7 @@ function renderKartu() {
     return;
   }
 
+  renderedOnceFlags.bpjs = true;
   const jamUpdateWIB = formatWaktuWIB(appState.updated_at);
 
   container.innerHTML = list.map((rawItem, idx) => {
@@ -3010,7 +3175,6 @@ function renderKartu() {
       : "bg-rose-500/15 text-rose-400 border-rose-500/40";
 
     const badgeLabel = isValid ? "BUY" : item.sinyal;
-    const chartTone = isAvoid ? "rose" : isWatch ? "amber" : "mint";
 
     const tanggalCall = item.tanggal_call || appState.tanggal_bursa || "-";
     const ev = evaluasiKelayakanBPJS(item);
@@ -3021,18 +3185,21 @@ function renderKartu() {
 
     const openPx = Number(item.harga_open || 0);
     const livePx = Number(item.harga_live || item.harga_close || 0);
-    const displayPct = openPx > 0 ? Number(item.persen_live ?? item.persen_naik ?? 0) : Number(item.persen_naik || 0);
+    const displayPct = Number(item.persen_live ?? item.persen_naik ?? 0);
+    const chartTone = isAvoid || displayPct < 0 ? "rose" : isWatch ? "amber" : "mint";
 
     let gapBadgeClass = "bg-elevated text-slate-300 border-stroke";
     let gapBadgeText = "MENUNGGU 09:00";
     let gapDescText = "Otomatis terisi saat pembukaan bursa 09:00 WIB.";
 
-    if (openPx > 0) {
+    if (openPx > 0 || livePx !== Number(item.harga_close || 0)) {
       const gapPctStr = `${item.selisih_gap_persen >= 0 ? "+" : ""}${item.selisih_gap_persen}%`;
-      if (item.status_gap === "LAYAK BELI") {
+      if (item.status_gap === "LAYAK BELI" || openPx === 0) {
         gapBadgeClass = "bg-[#0D2B20] text-[#00D67E] border-[#1B4B39]";
-        gapBadgeText = "LAYAK BELI";
-        gapDescText = `Open 09:00: ${formatIdr(openPx)} (Gap ${gapPctStr}) • Live: ${formatIdr(livePx)} (${item.status_live_tpsl})`;
+        gapBadgeText = openPx > 0 ? "LAYAK BELI" : "LIVE TRACKING";
+        gapDescText = openPx > 0
+          ? `Open 09:00: ${formatIdr(openPx)} (Gap ${gapPctStr}) • Live: ${formatIdr(livePx)} (${item.status_live_tpsl})`
+          : `Harga Live: ${formatIdr(livePx)} (${formatPersenDinamis(displayPct)}) • ${item.status_live_tpsl}`;
       } else {
         gapBadgeClass = "bg-rose-500/15 text-rose-400 border-rose-500/40";
         gapBadgeText = "LEWATI GAP";
@@ -3054,6 +3221,7 @@ function renderKartu() {
         close: item.harga_close,
         live: livePx,
         open: openPx,
+        pct: displayPct,
         entry: item.max_beli_pagi,
         tp: item.target_tp,
         sl: item.cut_loss,
@@ -3076,7 +3244,7 @@ function renderKartu() {
       </div>`).join("") || `<p class="text-[11px] text-slate-500 py-2">-</p>`;
 
     return `
-      <article class="signal-card bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3.5 animate-card">
+      <article class="signal-card bg-surface border border-stroke rounded-2xl p-4 sm:p-5 space-y-3.5${animClass}">
         <div class="flex justify-between items-start gap-2.5">
           <div class="flex items-center gap-3 min-w-0">
             <div class="h-10 w-10 shrink-0 rounded-xl bg-white text-[#080D0B] font-mono font-extrabold text-xs flex items-center justify-center shadow-sm">
@@ -3085,7 +3253,8 @@ function renderKartu() {
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <h2 class="text-lg sm:text-xl font-extrabold font-mono text-white tracking-tight">${item.ticker}</h2>
-                <span class="text-xs font-mono font-bold ${displayPct >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${displayPct >= 0 ? '+' : ''}${displayPct}%</span>
+                <span class="text-xs font-mono font-bold ${displayPct >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${formatPersenDinamis(displayPct)}</span>
+                <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono text-slate-200">${formatIdr(livePx)}</span>
                 <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono text-slate-300">${wrText}</span>
               </div>
               <p class="text-xs text-slate-400 truncate mt-0.5">
@@ -3202,12 +3371,8 @@ updateClockWIB();
 setInterval(() => {
   updateClockWIB();
   if (isMarketOpenWIB() && currentUser && listenersStarted) {
-    liveMarketTick += 1;
-    renderKartu();
-    renderScalping();
-    perbaruiModalChartLive();
     sinkronkanLiveMarketClient(false);
   }
-}, 2000);
+}, 5000);
 initPWAManager();
 initFirebaseApp();
