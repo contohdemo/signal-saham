@@ -1,21 +1,30 @@
 import os
 import re
+import json
 import time
 import requests
+import firebase_admin
+from firebase_admin import credentials, db
 from datetime import datetime, timezone, timedelta
 
 DB_URL = "https://signalsaham-9826a-default-rtdb.asia-southeast1.firebasedatabase.app"
-DB_AUTH = os.getenv("FIREBASE_DB_SECRET", "").strip()
+SERVICE_ACCOUNT_RAW = os.getenv("FIREBASE_SERVICE_ACCOUNT", "").strip()
 WIB = timezone(timedelta(hours=7))
+
+if not SERVICE_ACCOUNT_RAW:
+    raise RuntimeError("Secret FIREBASE_SERVICE_ACCOUNT belum dipasang di GitHub Actions Secrets.")
+
+if not firebase_admin._apps:
+    cred_dict = json.loads(SERVICE_ACCOUNT_RAW)
+    firebase_admin.initialize_app(
+        credentials.Certificate(cred_dict),
+        {"databaseURL": DB_URL},
+    )
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
 }
-
-def fb_url(path):
-    base = f"{DB_URL}/{path}.json"
-    return f"{base}?auth={DB_AUTH}" if DB_AUTH else base
 
 def is_market_session():
     now = datetime.now(WIB)
@@ -65,7 +74,8 @@ def sync_once():
     ts_now = int(time.time())
 
     # Update BPJS Signals
-    bpjs = requests.get(fb_url("bpjs_signals"), timeout=10).json() or {}
+    bpjs_ref = db.reference("bpjs_signals")
+    bpjs = bpjs_ref.get() or {}
     daftar_bpjs = bpjs.get("daftar_sinyal") or []
     changed_bpjs = False
 
@@ -93,10 +103,11 @@ def sync_once():
             changed_bpjs = True
 
     if changed_bpjs:
-        requests.patch(fb_url("bpjs_signals"), json={"daftar_sinyal": daftar_bpjs}, timeout=10)
+        bpjs_ref.update({"daftar_sinyal": daftar_bpjs})
 
     # Update Scalping Signals
-    scalp = requests.get(fb_url("scalping_signals"), timeout=10).json() or {}
+    scalp_ref = db.reference("scalping_signals")
+    scalp = scalp_ref.get() or {}
     daftar_scalp = scalp.get("daftar_scalping") or []
     changed_scalp = False
 
@@ -119,23 +130,24 @@ def sync_once():
             changed_scalp = True
 
     if changed_scalp:
-        requests.patch(
-            fb_url("scalping_signals"),
-            json={"daftar_scalping": daftar_scalp, "updated_wib": jam_str},
-            timeout=10,
-        )
+        scalp_ref.update({"daftar_scalping": daftar_scalp, "updated_wib": jam_str})
 
     print(f"[{jam_str}] Sync selesai (BPJS={changed_bpjs}, SCALP={changed_scalp})")
 
 if __name__ == "__main__":
-    # Berjalan selama maksimal 50 menit per trigger workflow agar tidak kena timeout GitHub Actions
-    start_ts = time.time()
-    while time.time() - start_ts < 3000:
-        if not is_market_session():
-            print("Di luar sesi bursa BEI. Selesai.")
-            break
-        try:
-            sync_once()
-        except Exception as e:
-            print("Error sync:", e)
-        time.sleep(15)
+    is_manual = os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
+    if not is_market_session() and is_manual:
+        sync_once()
+        print("Tes manual di luar sesi bursa BEI selesai.")
+    else:
+        # Berjalan selama maksimal 50 menit per trigger workflow agar tidak kena timeout GitHub Actions
+        start_ts = time.time()
+        while time.time() - start_ts < 3000:
+            if not is_market_session():
+                print("Di luar sesi bursa BEI. Selesai.")
+                break
+            try:
+                sync_once()
+            except Exception as e:
+                print("Error sync:", e)
+            time.sleep(15)
