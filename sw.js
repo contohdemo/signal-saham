@@ -3,13 +3,13 @@
    Auto-Update Cache untuk index.html, style.css & app.js
    ========================================================= */
 
-const CACHE_NAME = "callyou-stargroup-v3.1";
+const CACHE_NAME = "callyou-stargroup-v3.2";
 
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=20261130",
-  "./app.js?v=20261130",
+  "./style.css?v=20261201",
+  "./app.js?v=20261201",
   "./manifest.json",
   "./Gemini_Generated_Image_dbfrdndbfrdndbfr.jpeg"
 ];
@@ -24,7 +24,14 @@ self.addEventListener("install", (event) => {
   );
 });
 
-// 2. Activate & hapus seluruh cache versi lama
+// 2. Terima sinyal paksa aktif dari index.html jika worker sempat menunggu
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
+// 3. Activate & hapus seluruh cache versi lama
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
@@ -39,8 +46,8 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// 3. Fetch Strategy:
-// - Lewati request Firebase, Auth, & API harga pasar live
+// 4. Fetch Strategy:
+// - Lewati sw.js, Firebase, Auth, CDN eksternal, & API harga pasar live
 // - Network-First (no-cache) untuk file utama (.html, .css, .js, manifest.json)
 // - Cache-First untuk aset statis (logo, ikon, gambar)
 self.addEventListener("fetch", (event) => {
@@ -49,12 +56,18 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(req.url);
 
+  // Jangan pernah intercept sw.js itu sendiri
+  if (url.pathname.endsWith("/sw.js") || url.pathname === "/sw.js") {
+    return;
+  }
+
   // Jangan intercept koneksi Firebase, Auth, CDN, atau API data pasar real-time
   if (
     url.hostname.includes("firebaseio.com") ||
     url.hostname.includes("firebaseapp.com") ||
     url.hostname.includes("googleapis.com") ||
     url.hostname.includes("gstatic.com") ||
+    url.hostname.includes("tailwindcss.com") ||
     url.hostname.includes("unpkg.com") ||
     url.hostname.includes("finance.yahoo.com") ||
     url.hostname.includes("tradingview.com") ||
