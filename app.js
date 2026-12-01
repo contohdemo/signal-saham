@@ -2,7 +2,7 @@
    call you — STAR GROUP | Main Application Logic (app.js)
    Anti-Flicker Live Chart + Dynamic Live % + Validated TP/SL
    Live Macro (IHSG, USD/IDR, Gold) + Live News + Auto History
-   Pure GitHub Pages + Firebase RTDB Live Engine
+   Pure GitHub Pages + Firebase RTDB Live Engine (Zero CORS Spam)
    ========================================================= */
 
 const FIREBASE_WEB_API_KEY = "AIzaSyD8QSMhRk9Unxab2kzND-e8AG6AcO2QIbM";
@@ -331,7 +331,10 @@ function sinkronkanHitKeFirebaseHistory(payload) {
   } catch (_) {}
 }
 
-/* ----------------- LIVE DATA MERGER & MARKET FETCHER ----------------- */
+/* ----------------- LIVE DATA MERGER (FIREBASE SERVER-SIDE ENGINE) ----------------- */
+/* Catatan: Pemanggilan proxy publik (allorigins.win / codetabs.com) telah dinonaktifkan
+   untuk mencegah spam CORS error di Console browser. Data harga & berita live sepenuhnya
+   disuplai secara real-time oleh GitHub Actions ke Firebase RTDB. */
 
 function rekamTickLokal(ticker, price, tsSec = Math.floor(Date.now() / 1000)) {
   const tk = String(ticker || "").toUpperCase();
@@ -362,368 +365,16 @@ function rekamTickLokal(ticker, price, tsSec = Math.floor(Date.now() / 1000)) {
   return buf;
 }
 
-function bangunDataLiveDariYahooChart(ticker, r0, fallbackClose = 0) {
-  if (!r0 || !r0.meta) return null;
-  const meta = r0.meta;
-  const timestamps = r0.timestamp || [];
-  const quote = r0.indicators?.quote?.[0] || {};
-  const opens = quote.open || [];
-  const closes = quote.close || [];
-  const highs = quote.high || [];
-  const lows = quote.low || [];
-
-  const todayWIB = getWIBDateStr();
-  const todayIntraday = [];
-  const allIntraday = [];
-  let firstOpenToday = 0;
-  let highToday = 0;
-  let lowToday = 0;
-
-  for (let i = 0; i < timestamps.length; i++) {
-    const cClose = Number(closes[i] || 0);
-    if (cClose <= 0 || Number.isNaN(cClose)) continue;
-
-    const cOpen = Number(opens[i] || cClose);
-    const cHigh = Number(highs[i] || cClose);
-    const cLow = Number(lows[i] || cClose);
-    const dStr = getWIBDateStr(new Date(timestamps[i] * 1000));
-    const jamStr = new Date(timestamps[i] * 1000).toLocaleTimeString("id-ID", {
-      timeZone: "Asia/Jakarta",
-      hour: "2-digit",
-      minute: "2-digit"
-    });
-
-    const barObj = {
-      time: jamStr,
-      ts: timestamps[i],
-      price: Math.round(cClose),
-      high: Math.round(cHigh),
-      low: Math.round(cLow)
-    };
-    allIntraday.push(barObj);
-
-    if (dStr === todayWIB) {
-      if (firstOpenToday <= 0 && cOpen > 0) firstOpenToday = Math.round(cOpen);
-      if (cHigh > highToday) highToday = Math.round(cHigh);
-      if (cLow > 0 && (lowToday === 0 || cLow < lowToday)) lowToday = Math.round(cLow);
-      todayIntraday.push(barObj);
-    }
-  }
-
-  const rawLive = Number(meta.regularMarketPrice || 0) ||
-    (allIntraday.length > 0 ? allIntraday[allIntraday.length - 1].price : fallbackClose);
-  if (rawLive <= 0) return null;
-
-  const metaDate = meta.regularMarketTime ? getWIBDateStr(new Date(meta.regularMarketTime * 1000)) : "";
-  const isTodayFeed = metaDate === todayWIB || todayIntraday.length > 0;
-
-  const yahooPrevClose = Number(meta.chartPreviousClose || meta.previousClose || 0);
-  const basePrev = (isTodayFeed && fallbackClose > 0)
-    ? fallbackClose
-    : (yahooPrevClose > 0 ? yahooPrevClose : (fallbackClose > 0 ? fallbackClose : rawLive));
-
-  const persenLive = basePrev > 0
-    ? Number((((rawLive - basePrev) / basePrev) * 100).toFixed(2))
-    : Number(meta.regularMarketChangePercent || 0);
-
-  const rawOpenToday = isTodayFeed
-    ? (Number(meta.regularMarketOpen || 0) || firstOpenToday)
-    : 0;
-
-  const localTicks = rekamTickLokal(ticker, rawLive, Number(meta.regularMarketTime || Math.floor(Date.now() / 1000)));
-
-  let finalSeries = [];
-  if (todayIntraday.length >= 2) {
-    finalSeries = todayIntraday.slice(-120);
-  } else if (allIntraday.length >= 2) {
-    finalSeries = allIntraday.slice(-80);
-    if (isTodayFeed && finalSeries[finalSeries.length - 1].price !== Math.round(rawLive)) {
-      finalSeries.push({
-        time: formatWaktuWIB(new Date().toISOString()).replace(" WIB", ""),
-        ts: Math.floor(Date.now() / 1000),
-        price: Math.round(rawLive),
-        high: Math.round(rawLive),
-        low: Math.round(rawLive)
-      });
-    }
-  } else {
-    finalSeries = localTicks;
-  }
-
-  const feedTimeSec = Number(meta.regularMarketTime || (finalSeries.length ? finalSeries[finalSeries.length - 1].ts : Math.floor(Date.now() / 1000)));
-  const feedClockWIB = new Date(feedTimeSec * 1000).toLocaleTimeString("id-ID", {
-    timeZone: "Asia/Jakarta",
-    hour: "2-digit",
-    minute: "2-digit"
-  }) + " WIB";
-
-  return {
-    prev_close: Math.round(basePrev),
-    harga_open: isAfterMarketOpenTodayWIB() && rawOpenToday > 0 ? Math.round(rawOpenToday) : null,
-    harga_live: Math.round(rawLive),
-    persen_live: persenLive,
-    high_today: highToday > 0 ? Math.max(highToday, Math.round(rawLive)) : Math.round(rawLive),
-    low_today: lowToday > 0 ? Math.min(lowToday, Math.round(rawLive)) : Math.round(rawLive),
-    intraday_series: finalSeries,
-    feed_ts: feedTimeSec,
-    feed_clock_wib: feedClockWIB,
-    live_updated_wib: formatWaktuWIB(new Date().toISOString())
-  };
-}
-
-async function fetchSingleGoogleQuote(gSymbol, fallbackClose = 0, cacheKey = "") {
-  const cb = Date.now();
-  const gUrl = `https://www.google.com/finance/quote/${encodeURIComponent(gSymbol)}?_cb=${cb}`;
-  const htmlProxies = [
-    `https://api.allorigins.win/raw?url=${encodeURIComponent(gUrl)}`,
-    `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(gUrl)}`,
-    `https://corsproxy.org/?${encodeURIComponent(gUrl)}`
-  ];
-
-  const attempts = htmlProxies.map(async (proxyUrl) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
-    try {
-      const res = await fetch(proxyUrl, { signal: controller.signal, cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const html = await res.text();
-      const lastMatch = html.match(/data-last-price="([0-9.]+)"/);
-      const prevMatch = html.match(/data-previous-close="([0-9.]+)"/);
-      const rawLive = Number(lastMatch?.[1] || 0);
-      if (rawLive <= 0) throw new Error("No price");
-      const gPrev = Number(prevMatch?.[1] || 0);
-      const basePrev = fallbackClose > 0 ? fallbackClose : (gPrev > 0 ? gPrev : rawLive);
-      const persenLive = basePrev > 0
-        ? Number((((rawLive - basePrev) / basePrev) * 100).toFixed(2))
-        : 0;
-      return { rawLive, basePrev, persenLive, cacheKey };
-    } finally {
-      clearTimeout(timer);
-    }
-  });
-
-  try {
-    return await Promise.any(attempts);
-  } catch (_) {
-    return null;
-  }
-}
-
-async function fetchSingleYahooChart(yahooSymbol, fallbackClose = 0, intervalParam = "5m") {
-  const cb = Date.now();
-  const targetUrl1 = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?range=1d&interval=${intervalParam}&_cb=${cb}`;
-  const targetUrl2 = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?range=1d&interval=${intervalParam}&_cb=${cb}`;
-
-  const fallbackCandidates = [
-    { url: `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl1)}`, wrapped: true },
-    { url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl1)}`, wrapped: false },
-    { url: `https://corsproxy.org/?${encodeURIComponent(targetUrl2)}`, wrapped: false }
-  ];
-
-  const attempts = fallbackCandidates.map(async (item) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
-    try {
-      const res = await fetch(item.url, { signal: controller.signal, cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      let json = await res.json();
-      if (item.wrapped && typeof json?.contents === "string") {
-        json = JSON.parse(json.contents);
-      }
-      const r0 = json?.chart?.result?.[0];
-      const parsed = bangunDataLiveDariYahooChart(yahooSymbol, r0, fallbackClose);
-      if (!parsed) throw new Error("No chart data");
-      return parsed;
-    } finally {
-      clearTimeout(timer);
-    }
-  });
-
-  try {
-    return await Promise.any(attempts);
-  } catch (_) {
-    return null;
-  }
-}
-
-async function fetchYahooLiveBrowser(ticker, fallbackClose = 0, highResolution1m = false) {
-  const tk = String(ticker || "").replace(".JK", "").toUpperCase();
-  if (!tk) return null;
-
-  const intervalParam = highResolution1m ? "1m" : "5m";
-
-  // 1. Jalur Utama Paralel: Google Finance IDX (Anti-Crumb & Anti-Block)
-  const gRes = await fetchSingleGoogleQuote(`${tk}:IDX`, fallbackClose, tk);
-  if (gRes && gRes.rawLive > 0) {
-    const nowSec = Math.floor(Date.now() / 1000);
-    const localTicks = rekamTickLokal(tk, gRes.rawLive, nowSec);
-    const oldCache = clientLiveCache[tk];
-
-    const openPx = isAfterMarketOpenTodayWIB()
-      ? (Number(oldCache?.harga_open || 0) || Math.round(gRes.rawLive))
-      : null;
-    const highToday = Math.max(Math.round(gRes.rawLive), Number(oldCache?.high_today || 0));
-    const lowCandidates = [Math.round(gRes.rawLive), Number(oldCache?.low_today || 0)].filter(v => v > 0);
-    const lowToday = lowCandidates.length > 0 ? Math.min(...lowCandidates) : Math.round(gRes.rawLive);
-
-    const feedClockWIB = new Date(nowSec * 1000).toLocaleTimeString("id-ID", {
-      timeZone: "Asia/Jakarta",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit"
-    }) + " WIB";
-
-    return {
-      prev_close: Math.round(gRes.basePrev),
-      harga_open: openPx,
-      harga_live: Math.round(gRes.rawLive),
-      persen_live: gRes.persenLive,
-      high_today: highToday,
-      low_today: lowToday,
-      intraday_series: localTicks,
-      feed_ts: nowSec,
-      feed_clock_wib: feedClockWIB,
-      live_updated_wib: formatWaktuWIB(new Date().toISOString())
-    };
-  }
-
-  // 2. Jalur Cadangan Paralel: Yahoo Finance via Multi-Proxy
-  const yParsed = await fetchSingleYahooChart(`${tk}.JK`, fallbackClose, intervalParam);
-  if (yParsed) return yParsed;
-
+async function fetchYahooLiveBrowser() {
   return null;
 }
 
-function resolveMacroSymbols(q) {
-  const name = String(q?.name || "").toUpperCase();
-  const sym = String(q?.symbol || "").trim();
-
-  if (name.includes("IHSG") || sym === "^JKSE") {
-    return { gSym: "COMPOSITE:IDX", ySym: "^JKSE" };
-  }
-  if (name.includes("LQ45") || sym === "^JKLQ45") {
-    return { gSym: "LQ45:IDX", ySym: "^JKLQ45" };
-  }
-  if (name.includes("IDR") || name.includes("USD") || name.includes("KURS") || sym === "IDR=X") {
-    return { gSym: "USD-IDR", ySym: "IDR=X" };
-  }
-  if (name.includes("EMAS") || name.includes("GOLD") || name.includes("XAU") || sym === "GC=F") {
-    return { gSym: "GCW00:COMEX", ySym: "GC=F" };
-  }
-  if (name.includes("BRENT") || sym === "BZ=F") {
-    return { gSym: "BZ00:NYMEX", ySym: "BZ=F" };
-  }
-  if (name.includes("OIL") || name.includes("MINYAK") || name.includes("WTI") || sym === "CL=F") {
-    return { gSym: "CLW00:NYMEX", ySym: "CL=F" };
-  }
-  if (name.includes("BTC") || name.includes("BITCOIN") || sym === "BTC-USD") {
-    return { gSym: "BTC-USD", ySym: "BTC-USD" };
-  }
-  if (name.includes("DOW") || sym === "^DJI") {
-    return { gSym: ".DJI:INDEXDJX", ySym: "^DJI" };
-  }
-  if (name.includes("S&P") || name.includes("SPX") || sym === "^GSPC") {
-    return { gSym: ".INX:INDEXSP", ySym: "^GSPC" };
-  }
-  if (name.includes("NASDAQ") || sym === "^IXIC") {
-    return { gSym: ".IXIC:INDEXNASDAQ", ySym: "^IXIC" };
-  }
-  if (name.includes("NIKKEI") || sym === "^N225") {
-    return { gSym: "NI225:INDEXNIKKEI", ySym: "^N225" };
-  }
-  if (name.includes("HANG SENG") || name.includes("HSI") || sym === "^HSI") {
-    return { gSym: "HSI:INDEXHANGSENG", ySym: "^HSI" };
-  }
-  return { gSym: sym || "", ySym: sym || "" };
-}
-
-async function fetchMacroQuoteLive(q) {
-  const { gSym, ySym } = resolveMacroSymbols(q);
-  const oldPrice = Number(q?.price || 0);
-  const oldPct = Number(q?.change_pct || 0);
-  const inferredPrev = (oldPrice > 0 && (1 + oldPct / 100) !== 0)
-    ? oldPrice / (1 + oldPct / 100)
-    : 0;
-
-  if (gSym) {
-    const gRes = await fetchSingleGoogleQuote(gSym, inferredPrev, q?.name || gSym);
-    if (gRes && gRes.rawLive > 0) {
-      return {
-        ...q,
-        price: Number(gRes.rawLive.toFixed(2)),
-        change_pct: gRes.persenLive
-      };
-    }
-  }
-
-  if (ySym) {
-    const cb = Date.now();
-    const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySym)}?range=1d&interval=5m&_cb=${cb}`;
-    const proxyUrls = [
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
-      `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`,
-      `https://corsproxy.org/?${encodeURIComponent(targetUrl)}`
-    ];
-
-    try {
-      const result = await Promise.any(
-        proxyUrls.map(async (u) => {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 4500);
-          try {
-            const res = await fetch(u, { signal: controller.signal, cache: "no-store" });
-            if (!res.ok) throw new Error("HTTP " + res.status);
-            const json = await res.json();
-            const meta = json?.chart?.result?.[0]?.meta;
-            const live = Number(meta?.regularMarketPrice || 0);
-            if (live <= 0) throw new Error("No meta price");
-            const prev = Number(meta?.chartPreviousClose || meta?.previousClose || inferredPrev || live);
-            const pct = prev > 0 ? Number((((live - prev) / prev) * 100).toFixed(2)) : 0;
-            return {
-              ...q,
-              price: Number(live.toFixed(2)),
-              change_pct: pct
-            };
-          } finally {
-            clearTimeout(timer);
-          }
-        })
-      );
-      if (result) return result;
-    } catch (_) {}
-  }
-
+async function fetchMacroQuoteLive() {
   return null;
 }
 
 async function sinkronkanMacroQuotesClient() {
-  let currentQuotes = Array.isArray(newsState.macro_quotes) ? [...newsState.macro_quotes] : [];
-  if (currentQuotes.length === 0) {
-    currentQuotes = [
-      { name: "IHSG", symbol: "^JKSE", price: 0, change_pct: 0 },
-      { name: "USD/IDR", symbol: "IDR=X", price: 0, change_pct: 0 },
-      { name: "EMAS (XAU)", symbol: "GC=F", price: 0, change_pct: 0 },
-      { name: "MINYAK WTI", symbol: "CL=F", price: 0, change_pct: 0 }
-    ];
-  }
-
-  let macroChanged = false;
-  const updatedQuotes = await Promise.all(
-    currentQuotes.map(async (q) => {
-      const fresh = await fetchMacroQuoteLive(q);
-      if (fresh && fresh.price > 0) {
-        if (fresh.price !== Number(q.price || 0) || fresh.change_pct !== Number(q.change_pct || 0)) {
-          macroChanged = true;
-        }
-        return fresh;
-      }
-      return q;
-    })
-  );
-
-  const validQuotes = updatedQuotes.filter(q => Number(q.price || 0) > 0);
-  if (macroChanged && validQuotes.length > 0) {
-    newsState.macro_quotes = validQuotes;
+  if (Array.isArray(newsState.macro_quotes) && newsState.macro_quotes.length > 0) {
     perbaruiTampilanBeritaDanMakro();
   }
 }
@@ -882,212 +533,46 @@ function getMergedLiveScalp(s) {
 }
 
 async function sinkronkanLiveMarketClient(force = false) {
-  if (!currentUser || !listenersStarted || isClientSyncRunning) return;
-
+  if (!currentUser || !listenersStarted) return;
   const now = Date.now();
-  if (!force && initialClientSyncDone && now - lastClientSyncMs < 10000) return;
+  if (!force && initialClientSyncDone && now - lastClientSyncMs < 15000) return;
 
-  const tickerMap = new Map();
-  (appState.daftar_sinyal || []).slice(0, 12).forEach(sig => {
-    if (sig?.ticker) tickerMap.set(String(sig.ticker).toUpperCase(), Number(sig.harga_close || 0));
-  });
-  (scalpState.daftar_scalping || []).slice(0, 12).forEach(sc => {
-    if (sc?.ticker && !tickerMap.has(String(sc.ticker).toUpperCase())) {
-      const p = Number(sc.harga_sekarang || 0);
-      const pct = Number(sc.persen_harian || 0);
-      const prev = Number(sc.prev_close || sc.harga_close || 0) || (p > 0 && (1 + pct / 100) !== 0 ? Math.round(p / (1 + pct / 100)) : p);
-      tickerMap.set(String(sc.ticker).toUpperCase(), prev);
-    }
-  });
-  (investmentState.daftar_investment || []).slice(0, 12).forEach(inv => {
-    if (inv?.ticker && !tickerMap.has(String(inv.ticker).toUpperCase())) {
-      tickerMap.set(String(inv.ticker).toUpperCase(), Number(inv.harga_close || 0));
-    }
-  });
-
-  isClientSyncRunning = true;
   lastClientSyncMs = now;
   initialClientSyncDone = true;
 
-  try {
-    // Sinkronkan IHSG, USD/IDR, Emas, & Minyak secara paralel
-    const macroPromise = sinkronkanMacroQuotesClient();
+  // Catat tick lokal dari data terbaru Firebase agar grafik tetap mulus tanpa fetch proxy
+  (appState.daftar_sinyal || []).forEach(sig => {
+    const px = Number(sig?.harga_live || sig?.harga_close || 0);
+    if (sig?.ticker && px > 0) rekamTickLokal(sig.ticker, px);
+  });
+  (scalpState.daftar_scalping || []).forEach(sc => {
+    const px = Number(sc?.harga_sekarang || 0);
+    if (sc?.ticker && px > 0) rekamTickLokal(sc.ticker, px);
+  });
+  (investmentState.daftar_investment || []).forEach(inv => {
+    const px = Number(inv?.harga_live || inv?.harga_close || 0);
+    if (inv?.ticker && px > 0) rekamTickLokal(inv.ticker, px);
+  });
 
-    let anyChanged = false;
-    const entries = Array.from(tickerMap.entries());
-
-    // Pecah per 5 emiten agar cepat & aman dari rate-limit proxy
-    for (let i = 0; i < entries.length; i += 5) {
-      const batch = entries.slice(i, i + 5);
-      await Promise.all(
-        batch.map(async ([tk, prevClose]) => {
-          const fresh = await fetchYahooLiveBrowser(tk, prevClose, false);
-          if (fresh) {
-            const old = clientLiveCache[tk];
-            if (
-              !old ||
-              old.harga_live !== fresh.harga_live ||
-              old.persen_live !== fresh.persen_live ||
-              old.harga_open !== fresh.harga_open ||
-              (fresh.intraday_series?.length || 0) !== (old.intraday_series?.length || 0)
-            ) {
-              anyChanged = true;
-            }
-            clientLiveCache[tk] = fresh;
-          }
-        })
-      );
-    }
-
-    await macroPromise;
-
-    if (anyChanged) {
-      renderKartu(true);
-      renderScalping(true);
-      renderInvestment(true);
-      renderHistory();
-      perbaruiModalChartLive();
-    }
-  } finally {
-    isClientSyncRunning = false;
+  if (force) {
+    renderKartu(true);
+    renderScalping(true);
+    renderInvestment(true);
+    renderHistory();
+    perbaruiModalChartLive();
   }
 }
 
-/* ----------------- LIVE NEWS CLIENT FETCHER ----------------- */
-
-function klasifikasiSentimenBerita(judul, desc) {
-  const txt = `${judul} ${desc}`.toLowerCase();
-  const shockWords = [
-    "anjlok", "ambruk", "krisis", "perang", "crash", "resesi", "suspend",
-    "gagal bayar", "default", "inflasi melonjak", "suku bunga naik", "kebakaran",
-    "rugi bersih", "ditahan", "merugi", "terpuruk", "jatuh tajam"
-  ];
-  const posWords = [
-    "menguat", "rekor", "akumulasi", "dividen", "laba naik", "laba bersih tumbuh",
-    "ekspansi", "bullish", "net buy", "melonjak", "akuisisi", "rights issue",
-    "injeksi aset", "ihsg hijau", "surplus", "kinerja moncer", "tumbuh positif"
-  ];
-  if (shockWords.some(w => txt.includes(w))) return "GUNCANGAN";
-  if (posWords.some(w => txt.includes(w))) return "POSITIF";
-  return "NETRAL";
-}
-
-function bersihkanHtmlTeks(htmlStr) {
-  if (!htmlStr) return "";
-  const tmp = document.createElement("div");
-  tmp.innerHTML = htmlStr;
-  return (tmp.textContent || tmp.innerText || "").replace(/\s+/g, " ").trim();
-}
-
-function ekstrakGambarDariItemXml(itemEl, rawDesc) {
-  const mediaContent = itemEl.getElementsByTagName("media:content")[0] || itemEl.getElementsByTagName("enclosure")[0];
-  if (mediaContent) {
-    const u = mediaContent.getAttribute("url");
-    if (u && u.startsWith("http")) return u;
-  }
-  const imgMatch = String(rawDesc || "").match(/<img[^>]+src=["']([^"']+)["']/i);
-  if (imgMatch && imgMatch[1]?.startsWith("http")) return imgMatch[1];
-  return "";
-}
-
-async function fetchRssFeedViaProxy(feedUrl, sourceLabel) {
-  const cb = Date.now();
-  const urlWithCb = `${feedUrl}${feedUrl.includes("?") ? "&" : "?"}_cb=${cb}`;
-  const proxyUrls = [
-    `https://api.allorigins.win/raw?url=${encodeURIComponent(urlWithCb)}`,
-    `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlWithCb)}`
-  ];
-
-  try {
-    const xmlText = await Promise.any(
-      proxyUrls.map(async (pUrl) => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
-        try {
-          const res = await fetch(pUrl, { signal: controller.signal, cache: "no-store" });
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const txt = await res.text();
-          if (!txt || !txt.includes("<item")) throw new Error("Invalid RSS");
-          return txt;
-        } finally {
-          clearTimeout(timer);
-        }
-      })
-    );
-
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(xmlText, "text/xml");
-    const items = Array.from(doc.querySelectorAll("item")).slice(0, 6);
-
-    return items.map(it => {
-      const judul = bersihkanHtmlTeks(it.querySelector("title")?.textContent || "");
-      const link = (it.querySelector("link")?.textContent || "").trim();
-      const rawDesc = it.querySelector("description")?.textContent || "";
-      const ringkasan = bersihkanHtmlTeks(rawDesc).slice(0, 220) || "Klik baca sumber untuk detail laporan pasar terkini.";
-      const pubDateRaw = it.querySelector("pubDate")?.textContent || "";
-      const sumberNode = it.querySelector("source")?.textContent?.trim();
-      const gambar = ekstrakGambarDariItemXml(it, rawDesc);
-
-      let waktuStr = "Terkini";
-      let tsMs = Date.now();
-      if (pubDateRaw) {
-        const d = new Date(pubDateRaw);
-        if (!isNaN(d.getTime())) {
-          tsMs = d.getTime();
-          waktuStr = formatTanggalJamWIB(tsMs);
-        }
-      }
-
-      return {
-        judul,
-        ringkasan,
-        link,
-        sumber: sumberNode || sourceLabel,
-        waktu: waktuStr,
-        timestamp: tsMs,
-        gambar,
-        dampak: klasifikasiSentimenBerita(judul, ringkasan)
-      };
-    }).filter(x => x.judul && x.link);
-  } catch (_) {
-    return [];
-  }
-}
+/* ----------------- LIVE NEWS CLIENT SYNC (FIREBASE RTDB) ----------------- */
 
 async function sinkronkanBeritaLiveClient(force = false) {
-  if (!currentUser || isNewsSyncRunning) return;
+  if (!currentUser) return;
   const now = Date.now();
-  if (!force && clientFetchedNews.length > 0 && now - lastNewsSyncClientMs < 180000) return;
-
-  isNewsSyncRunning = true;
+  if (!force && now - lastNewsSyncClientMs < 180000) return;
   lastNewsSyncClientMs = now;
 
-  try {
-    const feeds = [
-      { url: "https://www.cnbcindonesia.com/market/rss", label: "CNBC Indonesia" },
-      { url: "https://investasi.kontan.co.id/rss", label: "Kontan Investasi" },
-      { url: "https://news.google.com/rss/search?q=IHSG+saham+BEI+emiten&hl=id&gl=ID&ceid=ID:id", label: "Google News IDX" }
-    ];
-
-    const results = await Promise.all(feeds.map(f => fetchRssFeedViaProxy(f.url, f.label)));
-    const combined = results.flat().sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-
-    if (combined.length > 0) {
-      const seenTitles = new Set();
-      const deduped = [];
-      for (const art of combined) {
-        const key = art.judul.toLowerCase().slice(0, 55);
-        if (!seenTitles.has(key)) {
-          seenTitles.add(key);
-          deduped.push(art);
-        }
-      }
-      clientFetchedNews = deduped.slice(0, 14);
-      perbaruiTampilanBeritaDanMakro();
-    }
-  } finally {
-    isNewsSyncRunning = false;
-  }
+  // Berita kurasi & pasar otomatis disinkronkan dari node Firebase `bpjs_news`
+  perbaruiTampilanBeritaDanMakro();
 }
 
 /* ----------------- KONTAK ADMIN WHATSAPP ----------------- */
@@ -1566,48 +1051,44 @@ function bukaModalChart(sinyal) {
     clearInterval(modalLivePollTimer);
     modalLivePollTimer = null;
   }
-  const pollActiveTicker = async () => {
+
+  // Ambil data terkini dari state Firebase yang sedang aktif tanpa proxy luar
+  const syncModalFromFirebaseState = () => {
     if (!activeModalChartMeta || document.getElementById("modal-signal-chart")?.classList.contains("hidden")) return;
-    const prevClose = Number(activeModalChartMeta.close || 0);
-    const fresh = await fetchYahooLiveBrowser(ticker, prevClose, true);
-    if (fresh && activeModalChartMeta && activeModalChartMeta.ticker === ticker) {
-      clientLiveCache[ticker] = fresh;
-      activeModalChartMeta.live = fresh.harga_live;
-      activeModalChartMeta.open = fresh.harga_open || activeModalChartMeta.open;
-      activeModalChartMeta.pct = fresh.persen_live;
-      activeModalChartMeta.highToday = fresh.high_today;
-      activeModalChartMeta.lowToday = fresh.low_today;
-      activeModalChartMeta.intradaySeries = fresh.intraday_series;
+    const rawBpjs = (appState.daftar_sinyal || []).find(x => String(x.ticker || "").toUpperCase() === ticker);
+    const rawScalp = (scalpState.daftar_scalping || []).find(x => String(x.ticker || "").toUpperCase() === ticker);
+    const rawInv = (investmentState.daftar_investment || []).find(x => String(x.ticker || "").toUpperCase() === ticker);
 
-      if (activeTvSeries && Array.isArray(fresh.intraday_series) && fresh.intraday_series.length >= 2) {
-        let prevT = 0;
-        const updatedPoints = fresh.intraday_series.slice(-120).map(bar => {
-          let t = Number(bar.ts || Math.floor(Date.now() / 1000)) + WIB_OFFSET_SEC;
-          if (t <= prevT) t = prevT + 60;
-          prevT = t;
-          return {
-            time: t,
-            value: Math.max(1, Math.round(Number(bar.price || fresh.harga_live)))
-          };
-        });
-        if (updatedPoints.length >= 2) {
-          try {
-            activeTvSeries.setData(updatedPoints);
-            activeModalChartMeta.lastTime = updatedPoints[updatedPoints.length - 1].time;
-            activeModalChartMeta.lastRenderedVal = updatedPoints[updatedPoints.length - 1].value;
-          } catch (_) {}
-        }
-      }
-
-      perbaruiModalChartLive();
-      renderKartu(true);
-      renderScalping(true);
-      renderInvestment(true);
-      renderHistory();
+    if (rawBpjs) {
+      const m = getMergedLiveSignal(rawBpjs, "BPJS");
+      activeModalChartMeta.live = m.harga_live;
+      activeModalChartMeta.open = m.harga_open || activeModalChartMeta.open;
+      activeModalChartMeta.pct = m.persen_live;
+      activeModalChartMeta.highToday = m.high_today;
+      activeModalChartMeta.lowToday = m.low_today;
+      activeModalChartMeta.intradaySeries = m.intraday_series;
+    } else if (rawScalp) {
+      const m = getMergedLiveScalp(rawScalp);
+      activeModalChartMeta.live = m.harga_sekarang;
+      activeModalChartMeta.open = m.harga_open || activeModalChartMeta.open;
+      activeModalChartMeta.pct = m.persen_harian;
+      activeModalChartMeta.highToday = m.high_today;
+      activeModalChartMeta.lowToday = m.low_today;
+      activeModalChartMeta.intradaySeries = m.intraday_series;
+    } else if (rawInv) {
+      const m = getMergedLiveSignal(rawInv, "INVESTMENT");
+      activeModalChartMeta.live = m.harga_live;
+      activeModalChartMeta.open = m.harga_open || activeModalChartMeta.open;
+      activeModalChartMeta.pct = m.persen_live;
+      activeModalChartMeta.highToday = m.high_today;
+      activeModalChartMeta.lowToday = m.low_today;
+      activeModalChartMeta.intradaySeries = m.intraday_series;
     }
+    perbaruiModalChartLive();
   };
-  pollActiveTicker();
-  modalLivePollTimer = setInterval(pollActiveTicker, 5000);
+
+  syncModalFromFirebaseState();
+  modalLivePollTimer = setInterval(syncModalFromFirebaseState, 5000);
 }
 
 function tutupModalChart() {
@@ -2209,7 +1690,7 @@ function mulaiRealtimeDatabaseListeners(user) {
       appState = data;
       perbaruiTampilanSinyal();
       renderHistory();
-      sinkronkanLiveMarketClient(!initialClientSyncDone);
+      sinkronkanLiveMarketClient(true);
       if (isAdminUser) renderAdminMonitor();
     }
   }, (err) => {
@@ -2225,7 +1706,7 @@ function mulaiRealtimeDatabaseListeners(user) {
     }
     renderScalping();
     renderHistory();
-    sinkronkanLiveMarketClient(!initialClientSyncDone);
+    sinkronkanLiveMarketClient(true);
     if (isAdminUser) renderAdminMonitor();
   }, (err) => {
     if (isLoggingOut || !currentUser || !firebase.auth().currentUser) return;
@@ -2240,7 +1721,7 @@ function mulaiRealtimeDatabaseListeners(user) {
     }
     renderInvestment();
     renderHistory();
-    sinkronkanLiveMarketClient(!initialClientSyncDone);
+    sinkronkanLiveMarketClient(true);
     if (isAdminUser) renderAdminMonitor();
   }, (err) => {
     if (isLoggingOut || !currentUser || !firebase.auth().currentUser) return;
@@ -2267,7 +1748,6 @@ function mulaiRealtimeDatabaseListeners(user) {
       perbaruiTampilanSinyal();
       renderScalping(true);
       renderInvestment(true);
-      sinkronkanMacroQuotesClient();
       if (isAdminUser) renderAdminMonitor();
     }
   }, (err) => {
@@ -3940,7 +3420,7 @@ function salinSemuaValid() {
 
 function cekGapOpen() {
   sinkronkanLiveMarketClient(true);
-  showToast("Menyinkronkan harga pembukaan 09:00 WIB secara otomatis...", "info");
+  showToast("Menyinkronkan harga pembukaan 09:00 WIB dari Firebase...", "info");
 }
 
 /* ----------------- RENDER: BPJS KARTU & FUNNEL ----------------- */
@@ -4358,7 +3838,7 @@ updateClockWIB();
 setInterval(() => {
   updateClockWIB();
   if (currentUser && listenersStarted) {
-    sinkronkanLiveMarketClient(!initialClientSyncDone);
+    sinkronkanLiveMarketClient(false);
     sinkronkanBeritaLiveClient(false);
   }
 }, 5000);
