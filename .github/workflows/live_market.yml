@@ -20,5 +20,5 @@ jobs:
       - run: pip install requests firebase-admin
       - name: Run 15s Live IDX Price Loop
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_DB_SECRET }}
         run: python live_market_loop.py
