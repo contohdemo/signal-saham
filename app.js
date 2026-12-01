@@ -1,6 +1,7 @@
 /* =========================================================
    call you — STAR GROUP | Main Application Logic (app.js)
    Anti-Flicker Live Chart + Dynamic Live % + Validated TP/SL
+   Live Macro (IHSG, USD/IDR, Gold) + Live News + Auto History
    Pure GitHub Pages + Firebase RTDB Live Engine
    ========================================================= */
 
@@ -27,6 +28,8 @@ let modalLivePollTimer = null;
 let lastClientSyncMs = 0;
 let isClientSyncRunning = false;
 let initialClientSyncDone = false;
+let lastNewsSyncClientMs = 0;
+let isNewsSyncRunning = false;
 
 const renderedOnceFlags = {
   bpjs: false,
@@ -38,6 +41,8 @@ const expandedCards = new Set();
 const chartSignalRegistry = {};
 const clientLiveCache = {};
 const liveTickBuffer = {};
+const persistedHistoryKeys = new Set();
+let clientFetchedNews = [];
 
 let appState = {
   tanggal_bursa: "-",
@@ -121,6 +126,16 @@ function formatIdr(angka) {
 
 function formatAngkaLokal(angka) {
   return Math.round(Number(angka || 0)).toLocaleString("id-ID");
+}
+
+function formatMacroPrice(name, price) {
+  const num = Number(price || 0);
+  if (num <= 0 || Number.isNaN(num)) return "-";
+  const upper = String(name || "").toUpperCase();
+  if (upper.includes("IHSG") || upper.includes("IDR") || upper.includes("KURS") || num >= 1000) {
+    return num.toLocaleString("id-ID", { maximumFractionDigits: 2 });
+  }
+  return num.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function formatPersenDinamis(pct) {
@@ -278,6 +293,44 @@ function showToast(pesan, tipe = "info") {
   setTimeout(() => el.remove(), 4000);
 }
 
+/* ----------------- AUTO-PERSIST HIT TP/SL KE FIREBASE HISTORY ----------------- */
+
+function sinkronkanHitKeFirebaseHistory(payload) {
+  if (!currentUser || !firebase.apps.length || isLoggingOut) return;
+  if (!payload || !payload.ticker) return;
+  const statusUpper = String(payload.hasil || "").toUpperCase();
+  if (!statusUpper.includes("TP") && !statusUpper.includes("SL")) return;
+
+  const tgl = String(payload.tanggal_call || getWIBDateStr()).replace(/[^a-zA-Z0-9_-]/g, "-");
+  const tk = String(payload.ticker).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const strat = String(payload.strategi || "BPJS").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const key = `${tgl}_${tk}_${strat}`;
+
+  if (persistedHistoryKeys.has(key)) return;
+  persistedHistoryKeys.add(key);
+
+  const record = {
+    ticker: tk,
+    strategi: strat,
+    sinyal: payload.sinyal || "CALL",
+    tanggal_call: payload.tanggal_call || getWIBDateStr(),
+    jam_call: payload.jam_call || formatWaktuWIB(new Date().toISOString()),
+    harga_entry: Number(payload.harga_entry || 0),
+    max_beli_pagi: Number(payload.max_beli_pagi || payload.harga_entry || 0),
+    target_tp: Number(payload.target_tp || 0),
+    cut_loss: Number(payload.cut_loss || 0),
+    harga_exit: Number(payload.harga_exit || 0),
+    hasil: statusUpper.includes("TP") ? "KENA TP" : "KENA SL",
+    alasan: payload.alasan || "-",
+    hit_at_wib: formatTanggalJamWIB(Date.now()),
+    updated_at: Date.now()
+  };
+
+  try {
+    firebase.database().ref(`bpjs_history/${key}`).update(record).catch(() => {});
+  } catch (_) {}
+}
+
 /* ----------------- LIVE DATA MERGER & MARKET FETCHER ----------------- */
 
 function rekamTickLokal(ticker, price, tsSec = Math.floor(Date.now() / 1000)) {
@@ -418,78 +471,48 @@ function bangunDataLiveDariYahooChart(ticker, r0, fallbackClose = 0) {
   };
 }
 
-async function fetchYahooLiveBrowser(ticker, fallbackClose = 0, highResolution1m = false) {
-  const tk = String(ticker || "").replace(".JK", "").toUpperCase();
-  if (!tk) return null;
-
+async function fetchSingleGoogleQuote(gSymbol, fallbackClose = 0, cacheKey = "") {
   const cb = Date.now();
-  const intervalParam = highResolution1m ? "1m" : "5m";
-
-  // 1. Jalur Utama GitHub Pages: Google Finance IDX (Anti-Crumb & Anti-Block)
-  const gUrl = `https://www.google.com/finance/quote/${encodeURIComponent(tk)}:IDX?_cb=${cb}`;
+  const gUrl = `https://www.google.com/finance/quote/${encodeURIComponent(gSymbol)}?_cb=${cb}`;
   const htmlProxies = [
     `https://api.allorigins.win/raw?url=${encodeURIComponent(gUrl)}`,
     `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(gUrl)}`,
     `https://corsproxy.org/?${encodeURIComponent(gUrl)}`
   ];
 
-  for (const proxyUrl of htmlProxies) {
+  const attempts = htmlProxies.map(async (proxyUrl) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4500);
       const res = await fetch(proxyUrl, { signal: controller.signal, cache: "no-store" });
-      clearTimeout(timer);
-      if (!res.ok) continue;
-
+      if (!res.ok) throw new Error("HTTP " + res.status);
       const html = await res.text();
       const lastMatch = html.match(/data-last-price="([0-9.]+)"/);
       const prevMatch = html.match(/data-previous-close="([0-9.]+)"/);
       const rawLive = Number(lastMatch?.[1] || 0);
+      if (rawLive <= 0) throw new Error("No price");
+      const gPrev = Number(prevMatch?.[1] || 0);
+      const basePrev = fallbackClose > 0 ? fallbackClose : (gPrev > 0 ? gPrev : rawLive);
+      const persenLive = basePrev > 0
+        ? Number((((rawLive - basePrev) / basePrev) * 100).toFixed(2))
+        : 0;
+      return { rawLive, basePrev, persenLive, cacheKey };
+    } finally {
+      clearTimeout(timer);
+    }
+  });
 
-      if (rawLive > 0) {
-        const gPrev = Number(prevMatch?.[1] || 0);
-        const basePrev = fallbackClose > 0 ? fallbackClose : (gPrev > 0 ? gPrev : rawLive);
-        const persenLive = basePrev > 0
-          ? Number((((rawLive - basePrev) / basePrev) * 100).toFixed(2))
-          : 0;
-
-        const nowSec = Math.floor(Date.now() / 1000);
-        const localTicks = rekamTickLokal(tk, rawLive, nowSec);
-        const oldCache = clientLiveCache[tk];
-
-        const openPx = isAfterMarketOpenTodayWIB()
-          ? (Number(oldCache?.harga_open || 0) || Math.round(rawLive))
-          : null;
-        const highToday = Math.max(Math.round(rawLive), Number(oldCache?.high_today || 0));
-        const lowCandidates = [Math.round(rawLive), Number(oldCache?.low_today || 0)].filter(v => v > 0);
-        const lowToday = lowCandidates.length > 0 ? Math.min(...lowCandidates) : Math.round(rawLive);
-
-        const feedClockWIB = new Date(nowSec * 1000).toLocaleTimeString("id-ID", {
-          timeZone: "Asia/Jakarta",
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit"
-        }) + " WIB";
-
-        return {
-          prev_close: Math.round(basePrev),
-          harga_open: openPx,
-          harga_live: Math.round(rawLive),
-          persen_live: persenLive,
-          high_today: highToday,
-          low_today: lowToday,
-          intraday_series: localTicks,
-          feed_ts: nowSec,
-          feed_clock_wib: feedClockWIB,
-          live_updated_wib: formatWaktuWIB(new Date().toISOString())
-        };
-      }
-    } catch (_) {}
+  try {
+    return await Promise.any(attempts);
+  } catch (_) {
+    return null;
   }
+}
 
-  // 2. Jalur Cadangan: Yahoo Finance via Multi-Proxy
-  const targetUrl1 = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(tk + ".JK")}?range=1d&interval=${intervalParam}&_cb=${cb}`;
-  const targetUrl2 = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(tk + ".JK")}?range=1d&interval=${intervalParam}&_cb=${cb}`;
+async function fetchSingleYahooChart(yahooSymbol, fallbackClose = 0, intervalParam = "5m") {
+  const cb = Date.now();
+  const targetUrl1 = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?range=1d&interval=${intervalParam}&_cb=${cb}`;
+  const targetUrl2 = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?range=1d&interval=${intervalParam}&_cb=${cb}`;
 
   const fallbackCandidates = [
     { url: `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl1)}`, wrapped: true },
@@ -497,26 +520,212 @@ async function fetchYahooLiveBrowser(ticker, fallbackClose = 0, highResolution1m
     { url: `https://corsproxy.org/?${encodeURIComponent(targetUrl2)}`, wrapped: false }
   ];
 
-  for (const item of fallbackCandidates) {
+  const attempts = fallbackCandidates.map(async (item) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4500);
       const res = await fetch(item.url, { signal: controller.signal, cache: "no-store" });
-      clearTimeout(timer);
-      if (!res.ok) continue;
-
+      if (!res.ok) throw new Error("HTTP " + res.status);
       let json = await res.json();
       if (item.wrapped && typeof json?.contents === "string") {
         json = JSON.parse(json.contents);
       }
-
       const r0 = json?.chart?.result?.[0];
-      const parsed = bangunDataLiveDariYahooChart(tk, r0, fallbackClose);
-      if (parsed) return parsed;
+      const parsed = bangunDataLiveDariYahooChart(yahooSymbol, r0, fallbackClose);
+      if (!parsed) throw new Error("No chart data");
+      return parsed;
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+  try {
+    return await Promise.any(attempts);
+  } catch (_) {
+    return null;
+  }
+}
+
+async function fetchYahooLiveBrowser(ticker, fallbackClose = 0, highResolution1m = false) {
+  const tk = String(ticker || "").replace(".JK", "").toUpperCase();
+  if (!tk) return null;
+
+  const intervalParam = highResolution1m ? "1m" : "5m";
+
+  // 1. Jalur Utama Paralel: Google Finance IDX (Anti-Crumb & Anti-Block)
+  const gRes = await fetchSingleGoogleQuote(`${tk}:IDX`, fallbackClose, tk);
+  if (gRes && gRes.rawLive > 0) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const localTicks = rekamTickLokal(tk, gRes.rawLive, nowSec);
+    const oldCache = clientLiveCache[tk];
+
+    const openPx = isAfterMarketOpenTodayWIB()
+      ? (Number(oldCache?.harga_open || 0) || Math.round(gRes.rawLive))
+      : null;
+    const highToday = Math.max(Math.round(gRes.rawLive), Number(oldCache?.high_today || 0));
+    const lowCandidates = [Math.round(gRes.rawLive), Number(oldCache?.low_today || 0)].filter(v => v > 0);
+    const lowToday = lowCandidates.length > 0 ? Math.min(...lowCandidates) : Math.round(gRes.rawLive);
+
+    const feedClockWIB = new Date(nowSec * 1000).toLocaleTimeString("id-ID", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    }) + " WIB";
+
+    return {
+      prev_close: Math.round(gRes.basePrev),
+      harga_open: openPx,
+      harga_live: Math.round(gRes.rawLive),
+      persen_live: gRes.persenLive,
+      high_today: highToday,
+      low_today: lowToday,
+      intraday_series: localTicks,
+      feed_ts: nowSec,
+      feed_clock_wib: feedClockWIB,
+      live_updated_wib: formatWaktuWIB(new Date().toISOString())
+    };
+  }
+
+  // 2. Jalur Cadangan Paralel: Yahoo Finance via Multi-Proxy
+  const yParsed = await fetchSingleYahooChart(`${tk}.JK`, fallbackClose, intervalParam);
+  if (yParsed) return yParsed;
+
+  return null;
+}
+
+function resolveMacroSymbols(q) {
+  const name = String(q?.name || "").toUpperCase();
+  const sym = String(q?.symbol || "").trim();
+
+  if (name.includes("IHSG") || sym === "^JKSE") {
+    return { gSym: "COMPOSITE:IDX", ySym: "^JKSE" };
+  }
+  if (name.includes("LQ45") || sym === "^JKLQ45") {
+    return { gSym: "LQ45:IDX", ySym: "^JKLQ45" };
+  }
+  if (name.includes("IDR") || name.includes("USD") || name.includes("KURS") || sym === "IDR=X") {
+    return { gSym: "USD-IDR", ySym: "IDR=X" };
+  }
+  if (name.includes("EMAS") || name.includes("GOLD") || name.includes("XAU") || sym === "GC=F") {
+    return { gSym: "GCW00:COMEX", ySym: "GC=F" };
+  }
+  if (name.includes("BRENT") || sym === "BZ=F") {
+    return { gSym: "BZ00:NYMEX", ySym: "BZ=F" };
+  }
+  if (name.includes("OIL") || name.includes("MINYAK") || name.includes("WTI") || sym === "CL=F") {
+    return { gSym: "CLW00:NYMEX", ySym: "CL=F" };
+  }
+  if (name.includes("BTC") || name.includes("BITCOIN") || sym === "BTC-USD") {
+    return { gSym: "BTC-USD", ySym: "BTC-USD" };
+  }
+  if (name.includes("DOW") || sym === "^DJI") {
+    return { gSym: ".DJI:INDEXDJX", ySym: "^DJI" };
+  }
+  if (name.includes("S&P") || name.includes("SPX") || sym === "^GSPC") {
+    return { gSym: ".INX:INDEXSP", ySym: "^GSPC" };
+  }
+  if (name.includes("NASDAQ") || sym === "^IXIC") {
+    return { gSym: ".IXIC:INDEXNASDAQ", ySym: "^IXIC" };
+  }
+  if (name.includes("NIKKEI") || sym === "^N225") {
+    return { gSym: "NI225:INDEXNIKKEI", ySym: "^N225" };
+  }
+  if (name.includes("HANG SENG") || name.includes("HSI") || sym === "^HSI") {
+    return { gSym: "HSI:INDEXHANGSENG", ySym: "^HSI" };
+  }
+  return { gSym: sym || "", ySym: sym || "" };
+}
+
+async function fetchMacroQuoteLive(q) {
+  const { gSym, ySym } = resolveMacroSymbols(q);
+  const oldPrice = Number(q?.price || 0);
+  const oldPct = Number(q?.change_pct || 0);
+  const inferredPrev = (oldPrice > 0 && (1 + oldPct / 100) !== 0)
+    ? oldPrice / (1 + oldPct / 100)
+    : 0;
+
+  if (gSym) {
+    const gRes = await fetchSingleGoogleQuote(gSym, inferredPrev, q?.name || gSym);
+    if (gRes && gRes.rawLive > 0) {
+      return {
+        ...q,
+        price: Number(gRes.rawLive.toFixed(2)),
+        change_pct: gRes.persenLive
+      };
+    }
+  }
+
+  if (ySym) {
+    const cb = Date.now();
+    const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySym)}?range=1d&interval=5m&_cb=${cb}`;
+    const proxyUrls = [
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+      `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`,
+      `https://corsproxy.org/?${encodeURIComponent(targetUrl)}`
+    ];
+
+    try {
+      const result = await Promise.any(
+        proxyUrls.map(async (u) => {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 4500);
+          try {
+            const res = await fetch(u, { signal: controller.signal, cache: "no-store" });
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const json = await res.json();
+            const meta = json?.chart?.result?.[0]?.meta;
+            const live = Number(meta?.regularMarketPrice || 0);
+            if (live <= 0) throw new Error("No meta price");
+            const prev = Number(meta?.chartPreviousClose || meta?.previousClose || inferredPrev || live);
+            const pct = prev > 0 ? Number((((live - prev) / prev) * 100).toFixed(2)) : 0;
+            return {
+              ...q,
+              price: Number(live.toFixed(2)),
+              change_pct: pct
+            };
+          } finally {
+            clearTimeout(timer);
+          }
+        })
+      );
+      if (result) return result;
     } catch (_) {}
   }
 
   return null;
+}
+
+async function sinkronkanMacroQuotesClient() {
+  let currentQuotes = Array.isArray(newsState.macro_quotes) ? [...newsState.macro_quotes] : [];
+  if (currentQuotes.length === 0) {
+    currentQuotes = [
+      { name: "IHSG", symbol: "^JKSE", price: 0, change_pct: 0 },
+      { name: "USD/IDR", symbol: "IDR=X", price: 0, change_pct: 0 },
+      { name: "EMAS (XAU)", symbol: "GC=F", price: 0, change_pct: 0 },
+      { name: "MINYAK WTI", symbol: "CL=F", price: 0, change_pct: 0 }
+    ];
+  }
+
+  let macroChanged = false;
+  const updatedQuotes = await Promise.all(
+    currentQuotes.map(async (q) => {
+      const fresh = await fetchMacroQuoteLive(q);
+      if (fresh && fresh.price > 0) {
+        if (fresh.price !== Number(q.price || 0) || fresh.change_pct !== Number(q.change_pct || 0)) {
+          macroChanged = true;
+        }
+        return fresh;
+      }
+      return q;
+    })
+  );
+
+  const validQuotes = updatedQuotes.filter(q => Number(q.price || 0) > 0);
+  if (macroChanged && validQuotes.length > 0) {
+    newsState.macro_quotes = validQuotes;
+    perbaruiTampilanBeritaDanMakro();
+  }
 }
 
 function getMergedLiveSignal(item, modeOverride = null) {
@@ -679,10 +888,10 @@ async function sinkronkanLiveMarketClient(force = false) {
   if (!force && initialClientSyncDone && now - lastClientSyncMs < 10000) return;
 
   const tickerMap = new Map();
-  (appState.daftar_sinyal || []).slice(0, 6).forEach(sig => {
+  (appState.daftar_sinyal || []).slice(0, 12).forEach(sig => {
     if (sig?.ticker) tickerMap.set(String(sig.ticker).toUpperCase(), Number(sig.harga_close || 0));
   });
-  (scalpState.daftar_scalping || []).slice(0, 8).forEach(sc => {
+  (scalpState.daftar_scalping || []).slice(0, 12).forEach(sc => {
     if (sc?.ticker && !tickerMap.has(String(sc.ticker).toUpperCase())) {
       const p = Number(sc.harga_sekarang || 0);
       const pct = Number(sc.persen_harian || 0);
@@ -690,25 +899,26 @@ async function sinkronkanLiveMarketClient(force = false) {
       tickerMap.set(String(sc.ticker).toUpperCase(), prev);
     }
   });
-  (investmentState.daftar_investment || []).slice(0, 4).forEach(inv => {
+  (investmentState.daftar_investment || []).slice(0, 12).forEach(inv => {
     if (inv?.ticker && !tickerMap.has(String(inv.ticker).toUpperCase())) {
       tickerMap.set(String(inv.ticker).toUpperCase(), Number(inv.harga_close || 0));
     }
   });
-
-  if (tickerMap.size === 0) return;
 
   isClientSyncRunning = true;
   lastClientSyncMs = now;
   initialClientSyncDone = true;
 
   try {
+    // Sinkronkan IHSG, USD/IDR, Emas, & Minyak secara paralel
+    const macroPromise = sinkronkanMacroQuotesClient();
+
     let anyChanged = false;
     const entries = Array.from(tickerMap.entries());
 
-    // Pecah per 4 emiten agar tidak terkena rate-limit proxy/server
-    for (let i = 0; i < entries.length; i += 4) {
-      const batch = entries.slice(i, i + 4);
+    // Pecah per 5 emiten agar cepat & aman dari rate-limit proxy
+    for (let i = 0; i < entries.length; i += 5) {
+      const batch = entries.slice(i, i + 5);
       await Promise.all(
         batch.map(async ([tk, prevClose]) => {
           const fresh = await fetchYahooLiveBrowser(tk, prevClose, false);
@@ -729,14 +939,154 @@ async function sinkronkanLiveMarketClient(force = false) {
       );
     }
 
+    await macroPromise;
+
     if (anyChanged) {
       renderKartu(true);
       renderScalping(true);
       renderInvestment(true);
+      renderHistory();
       perbaruiModalChartLive();
     }
   } finally {
     isClientSyncRunning = false;
+  }
+}
+
+/* ----------------- LIVE NEWS CLIENT FETCHER ----------------- */
+
+function klasifikasiSentimenBerita(judul, desc) {
+  const txt = `${judul} ${desc}`.toLowerCase();
+  const shockWords = [
+    "anjlok", "ambruk", "krisis", "perang", "crash", "resesi", "suspend",
+    "gagal bayar", "default", "inflasi melonjak", "suku bunga naik", "kebakaran",
+    "rugi bersih", "ditahan", "merugi", "terpuruk", "jatuh tajam"
+  ];
+  const posWords = [
+    "menguat", "rekor", "akumulasi", "dividen", "laba naik", "laba bersih tumbuh",
+    "ekspansi", "bullish", "net buy", "melonjak", "akuisisi", "rights issue",
+    "injeksi aset", "ihsg hijau", "surplus", "kinerja moncer", "tumbuh positif"
+  ];
+  if (shockWords.some(w => txt.includes(w))) return "GUNCANGAN";
+  if (posWords.some(w => txt.includes(w))) return "POSITIF";
+  return "NETRAL";
+}
+
+function bersihkanHtmlTeks(htmlStr) {
+  if (!htmlStr) return "";
+  const tmp = document.createElement("div");
+  tmp.innerHTML = htmlStr;
+  return (tmp.textContent || tmp.innerText || "").replace(/\s+/g, " ").trim();
+}
+
+function ekstrakGambarDariItemXml(itemEl, rawDesc) {
+  const mediaContent = itemEl.getElementsByTagName("media:content")[0] || itemEl.getElementsByTagName("enclosure")[0];
+  if (mediaContent) {
+    const u = mediaContent.getAttribute("url");
+    if (u && u.startsWith("http")) return u;
+  }
+  const imgMatch = String(rawDesc || "").match(/<img[^>]+src=["']([^"']+)["']/i);
+  if (imgMatch && imgMatch[1]?.startsWith("http")) return imgMatch[1];
+  return "";
+}
+
+async function fetchRssFeedViaProxy(feedUrl, sourceLabel) {
+  const cb = Date.now();
+  const urlWithCb = `${feedUrl}${feedUrl.includes("?") ? "&" : "?"}_cb=${cb}`;
+  const proxyUrls = [
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(urlWithCb)}`,
+    `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(urlWithCb)}`
+  ];
+
+  try {
+    const xmlText = await Promise.any(
+      proxyUrls.map(async (pUrl) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        try {
+          const res = await fetch(pUrl, { signal: controller.signal, cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const txt = await res.text();
+          if (!txt || !txt.includes("<item")) throw new Error("Invalid RSS");
+          return txt;
+        } finally {
+          clearTimeout(timer);
+        }
+      })
+    );
+
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xmlText, "text/xml");
+    const items = Array.from(doc.querySelectorAll("item")).slice(0, 6);
+
+    return items.map(it => {
+      const judul = bersihkanHtmlTeks(it.querySelector("title")?.textContent || "");
+      const link = (it.querySelector("link")?.textContent || "").trim();
+      const rawDesc = it.querySelector("description")?.textContent || "";
+      const ringkasan = bersihkanHtmlTeks(rawDesc).slice(0, 220) || "Klik baca sumber untuk detail laporan pasar terkini.";
+      const pubDateRaw = it.querySelector("pubDate")?.textContent || "";
+      const sumberNode = it.querySelector("source")?.textContent?.trim();
+      const gambar = ekstrakGambarDariItemXml(it, rawDesc);
+
+      let waktuStr = "Terkini";
+      let tsMs = Date.now();
+      if (pubDateRaw) {
+        const d = new Date(pubDateRaw);
+        if (!isNaN(d.getTime())) {
+          tsMs = d.getTime();
+          waktuStr = formatTanggalJamWIB(tsMs);
+        }
+      }
+
+      return {
+        judul,
+        ringkasan,
+        link,
+        sumber: sumberNode || sourceLabel,
+        waktu: waktuStr,
+        timestamp: tsMs,
+        gambar,
+        dampak: klasifikasiSentimenBerita(judul, ringkasan)
+      };
+    }).filter(x => x.judul && x.link);
+  } catch (_) {
+    return [];
+  }
+}
+
+async function sinkronkanBeritaLiveClient(force = false) {
+  if (!currentUser || isNewsSyncRunning) return;
+  const now = Date.now();
+  if (!force && clientFetchedNews.length > 0 && now - lastNewsSyncClientMs < 180000) return;
+
+  isNewsSyncRunning = true;
+  lastNewsSyncClientMs = now;
+
+  try {
+    const feeds = [
+      { url: "https://www.cnbcindonesia.com/market/rss", label: "CNBC Indonesia" },
+      { url: "https://investasi.kontan.co.id/rss", label: "Kontan Investasi" },
+      { url: "https://news.google.com/rss/search?q=IHSG+saham+BEI+emiten&hl=id&gl=ID&ceid=ID:id", label: "Google News IDX" }
+    ];
+
+    const results = await Promise.all(feeds.map(f => fetchRssFeedViaProxy(f.url, f.label)));
+    const combined = results.flat().sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+    if (combined.length > 0) {
+      const seenTitles = new Set();
+      const deduped = [];
+      for (const art of combined) {
+        const key = art.judul.toLowerCase().slice(0, 55);
+        if (!seenTitles.has(key)) {
+          seenTitles.add(key);
+          deduped.push(art);
+        }
+      }
+      clientFetchedNews = deduped.slice(0, 14);
+      perbaruiTampilanBeritaDanMakro();
+    }
+  } finally {
+    isNewsSyncRunning = false;
   }
 }
 
@@ -938,7 +1288,6 @@ function perbaruiModalChartLive() {
     }
   }
 
-  // Pastikan timestamp selalu valid (>= lastTime) agar LightweightCharts tidak melempar error
   const safeTime = Math.max(activeModalChartMeta.lastTime, targetWibTime);
   if (activeModalChartMeta.lastRenderedVal !== liveVal || safeTime > activeModalChartMeta.lastTime) {
     activeModalChartMeta.lastRenderedVal = liveVal;
@@ -1094,7 +1443,6 @@ function bukaModalChart(sinyal) {
       lineWidth: 2
     };
 
-    // Kompatibel LightweightCharts v4 (addAreaSeries) maupun v5+ (addSeries)
     const areaSeries = typeof chart.addAreaSeries === "function"
       ? chart.addAreaSeries(areaOptions)
       : chart.addSeries(LightweightCharts.AreaSeries, areaOptions);
@@ -1214,7 +1562,6 @@ function bukaModalChart(sinyal) {
     chart.timeScale().fitContent();
   }
 
-  // Mulai auto-polling 1-menit khusus saat modal terbuka agar harga, %, dan chart selalu jalan
   if (modalLivePollTimer) {
     clearInterval(modalLivePollTimer);
     modalLivePollTimer = null;
@@ -1232,7 +1579,6 @@ function bukaModalChart(sinyal) {
       activeModalChartMeta.lowToday = fresh.low_today;
       activeModalChartMeta.intradaySeries = fresh.intraday_series;
 
-      // Jika data intraday baru punya lebih dari 2 titik, perbarui series penuh
       if (activeTvSeries && Array.isArray(fresh.intraday_series) && fresh.intraday_series.length >= 2) {
         let prevT = 0;
         const updatedPoints = fresh.intraday_series.slice(-120).map(bar => {
@@ -1257,6 +1603,7 @@ function bukaModalChart(sinyal) {
       renderKartu(true);
       renderScalping(true);
       renderInvestment(true);
+      renderHistory();
     }
   };
   pollActiveTicker();
@@ -1807,6 +2154,8 @@ function bukaTerminalUtama(user, uData = {}) {
   if (!listenersStarted) {
     mulaiRealtimeDatabaseListeners(user);
   }
+  sinkronkanLiveMarketClient(true);
+  sinkronkanBeritaLiveClient(true);
   if (isAdminUser) renderAdminMonitor();
 }
 
@@ -1875,6 +2224,7 @@ function mulaiRealtimeDatabaseListeners(user) {
       scalpState = data;
     }
     renderScalping();
+    renderHistory();
     sinkronkanLiveMarketClient(!initialClientSyncDone);
     if (isAdminUser) renderAdminMonitor();
   }, (err) => {
@@ -1889,6 +2239,7 @@ function mulaiRealtimeDatabaseListeners(user) {
       investmentState = data;
     }
     renderInvestment();
+    renderHistory();
     sinkronkanLiveMarketClient(!initialClientSyncDone);
     if (isAdminUser) renderAdminMonitor();
   }, (err) => {
@@ -1916,6 +2267,7 @@ function mulaiRealtimeDatabaseListeners(user) {
       perbaruiTampilanSinyal();
       renderScalping(true);
       renderInvestment(true);
+      sinkronkanMacroQuotesClient();
       if (isAdminUser) renderAdminMonitor();
     }
   }, (err) => {
@@ -2463,8 +2815,10 @@ function renderInvestment(silentUpdate = false) {
   const pilarFilter = document.getElementById("filter-inv-pilar")?.value || "ALL";
   const statusFilter = document.getElementById("filter-inv-status")?.value || "ALL";
 
-  const filtered = listRaw.filter(item => {
-    const harga = Number(item.harga_close || 0);
+  const mergedList = listRaw.map(rawItem => getMergedLiveSignal(rawItem, "INVESTMENT"));
+
+  const filtered = mergedList.filter(item => {
+    const harga = Number(item.harga_live || item.harga_close || 0);
     const matchHarga = maxHargaFilter === 0 || (harga > 0 && harga <= maxHargaFilter);
     const matchPilar = pilarFilter === "ALL" || String(item.pilar_utama || "").toUpperCase() === pilarFilter;
     const matchStatus = statusFilter === "ALL" || String(item.status_kelayakan || "").toUpperCase() === statusFilter;
@@ -2492,12 +2846,24 @@ function renderInvestment(silentUpdate = false) {
       </div>`;
   } else {
     renderedOnceFlags.inv = true;
-    container.innerHTML = filtered.map((rawItem, idx) => {
-      const item = getMergedLiveSignal(rawItem, "INVESTMENT");
+    container.innerHTML = filtered.map((item, idx) => {
       const isHigh = String(item.status_kelayakan || "").toUpperCase().includes("HIGH");
-      const badgeKelayakan = isHigh
+      const isHitTp = item.status_live_tpsl === "HIT TP";
+      const isHitSl = item.status_live_tpsl === "HIT SL";
+
+      const badgeKelayakan = isHitTp
+        ? "bg-[#00D67E] text-[#05140E] border-[#00D67E]"
+        : isHitSl
+        ? "bg-rose-500 text-white border-rose-500"
+        : isHigh
         ? "bg-[#00D67E] text-[#05140E] border-[#00D67E]"
         : "bg-[#0D2B20] text-[#00D67E] border-[#1B4B39]";
+
+      const badgeLabel = isHitTp
+        ? "HIT TP ✓"
+        : isHitSl
+        ? "HIT SL ✕"
+        : (isHigh ? "BUY +50%" : "ACCUMULATE");
 
       const ret1mStr = typeof item.ret_1m_pct === "number"
         ? `<span class="${item.ret_1m_pct >= 0 ? 'text-[#00D67E]' : 'text-rose-400'} font-bold">${item.ret_1m_pct >= 0 ? '+' : ''}${item.ret_1m_pct}%</span>`
@@ -2509,19 +2875,26 @@ function renderInvestment(silentUpdate = false) {
       const series = item.riwayat_harga || null;
       const intradaySeries = item.intraday_series || item.series_intraday || null;
       const livePx = Number(item.harga_live || item.harga_close || 0);
-      const livePct = Number(item.persen_live ?? item.ret_3m_pct ?? item.persen_naik ?? 0);
+      const closePrev = Number(item.harga_close || 0);
+
+      let livePct = Number(item.persen_live ?? 0);
+      if (livePx > 0 && closePrev > 0 && livePx !== closePrev && livePct === 0) {
+        livePct = Number((((livePx - closePrev) / closePrev) * 100).toFixed(2));
+      } else if (livePct === 0 && typeof item.persen_naik === "number" && item.persen_naik !== 0) {
+        livePct = item.persen_naik;
+      }
 
       const chartHtml = buatChartSinyalSVG(`inv_${item.ticker}_${idx}`, {
         ticker: item.ticker,
         price: livePx,
         pct: livePct,
-        tone: livePct < -0.5 ? "rose" : "mint",
+        tone: isHitSl || livePct < -0.5 ? "rose" : "mint",
         series,
         intradaySeries,
         signalPayload: {
           ticker: item.ticker,
           strategyType: "INVESTMENT",
-          badge: isHigh ? "BUY +50%" : "ACCUMULATE",
+          badge: badgeLabel,
           subtitle: `${item.label_pilar || "Katalis Korporasi"} • ${item.horizon_estimasi || "2 - 6 Bulan"}`,
           close: item.harga_close,
           live: livePx,
@@ -2548,12 +2921,13 @@ function renderInvestment(silentUpdate = false) {
                   <div class="flex items-center gap-2 flex-wrap">
                     <h3 class="text-lg font-extrabold font-mono text-white tracking-tight">${item.ticker}</h3>
                     <span class="text-xs font-mono font-bold ${livePct >= 0 ? 'text-[#00D67E]' : 'text-rose-400'}">${formatPersenDinamis(livePct)}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono text-slate-200">${formatIdr(livePx)}</span>
                     <span class="px-2 py-0.5 rounded-full bg-elevated border border-stroke text-[10px] font-mono font-bold text-[#00D67E]">SKOR ${item.skor_multibagger || 75}/100</span>
                   </div>
                   <p class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtmlAttr(item.label_pilar || "Katalis Korporasi")} • ${escapeHtmlAttr(item.horizon_estimasi || "2 - 6 Bulan")}</p>
                 </div>
               </div>
-              <span class="px-3 py-1 text-[10px] font-mono font-extrabold rounded-lg border shrink-0 ${badgeKelayakan}">${isHigh ? "BUY +50%" : "ACCUMULATE"}</span>
+              <span class="px-3 py-1 text-[10px] font-mono font-extrabold rounded-lg border shrink-0 ${badgeKelayakan}">${badgeLabel}</span>
             </div>
 
             ${chartHtml}
@@ -2562,7 +2936,7 @@ function renderInvestment(silentUpdate = false) {
               <div class="bg-canvas border border-stroke rounded-xl p-2.5">
                 <span class="text-[10px] text-slate-400 block">Akumulasi</span>
                 <strong class="text-white text-xs block mt-0.5">${formatIdr(item.area_akumulasi_max || item.harga_close)}</strong>
-                <span class="text-[9px] text-slate-400">${livePx !== item.harga_close ? `Live ${formatIdr(livePx)}` : `Close ${formatIdr(item.harga_close)}`}</span>
+                <span class="text-[9px] text-[#00D67E] block">Live ${formatIdr(livePx)}</span>
               </div>
               <div class="bg-[#0D2B20] border border-[#184E3A] rounded-xl p-2.5">
                 <span class="text-[10px] text-slate-300 block">Target +50%</span>
@@ -2632,14 +3006,15 @@ function renderInvestment(silentUpdate = false) {
 }
 
 function salinPlanInvestment(ticker) {
-  const item = (investmentState.daftar_investment || []).find(x => x.ticker === ticker);
-  if (!item) return;
+  const raw = (investmentState.daftar_investment || []).find(x => x.ticker === ticker);
+  if (!raw) return;
+  const item = getMergedLiveSignal(raw, "INVESTMENT");
   const teks = [
     `INVESTMENT (+50% / MULTIBAGGER) — call you (STAR GROUP)`,
     `Tanggal Call: ${item.tanggal_call || investmentState.tanggal_bursa || '-'} (${item.jam_call || '-'})`,
     `Emiten: ${item.ticker} [${item.status_kelayakan || 'ACCUMULATE WATCH'} • Skor ${item.skor_multibagger || 75}/100]`,
     `Pilar Katalis: ${item.label_pilar || item.pilar_utama || '-'}`,
-    `Harga Acuan: ${formatIdr(item.harga_close)} | EPS: ${item.eps_status || '-'}`,
+    `Harga Live / Acuan: ${formatIdr(item.harga_live || item.harga_close)} (${formatPersenDinamis(item.persen_live)}) | EPS: ${item.eps_status || '-'}`,
     `Area Akumulasi Bertahap: ${formatIdr(item.area_akumulasi_min)} – ${formatIdr(item.area_akumulasi_max)}`,
     `Target Bertahap: +25% (${formatIdr(item.target_tp_25)}) | +50% (${formatIdr(item.target_tp_50)}) | Multibagger (${formatIdr(item.target_multibagger)})`,
     `Batas Invalidasi / SL: ${formatIdr(item.batas_invalidasi_sl)} | Horizon: ${item.horizon_estimasi || '2 - 6 Bulan'}`,
@@ -2676,13 +3051,14 @@ function perbaruiTampilanBeritaDanMakro() {
   const quotes = newsState.macro_quotes || [];
   if (strip) {
     strip.innerHTML = quotes.map(q => {
-      const up = q.change_pct >= 0;
+      const pct = Number(q.change_pct || 0);
+      const up = pct >= 0;
       return `
         <div class="shrink-0 bg-surface border border-stroke rounded-xl px-3.5 py-2 flex items-center justify-between gap-2.5">
-          <span class="text-[11px] font-bold text-slate-300 uppercase">${q.name}</span>
+          <span class="text-[11px] font-bold text-slate-300 uppercase">${escapeHtmlAttr(q.name)}</span>
           <div class="flex items-center gap-1.5 font-mono">
-            <span class="text-xs font-bold text-white">${Number(q.price).toLocaleString("id-ID")}</span>
-            <span class="text-[11px] font-bold ${up ? 'text-[#00D67E]' : 'text-rose-400'}">(${up ? '+' : ''}${q.change_pct}%)</span>
+            <span class="text-xs font-bold text-white">${formatMacroPrice(q.name, q.price)}</span>
+            <span class="text-[11px] font-bold ${up ? 'text-[#00D67E]' : 'text-rose-400'}">(${up ? '+' : ''}${pct.toFixed(2)}%)</span>
           </div>
         </div>`;
     }).join("");
@@ -2712,9 +3088,29 @@ function perbaruiTampilanBeritaDanMakro() {
       : "px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39]";
   }
 
-  setElText("news-headline-utama", newsState.headline_utama || "-");
-  setElText("news-ringkasan-makro", newsState.ringkasan_makro || "-");
-  setElText("sidebar-macro-headline", newsState.headline_utama || "-");
+  const serverBerita = Array.isArray(newsState.berita_valid) ? newsState.berita_valid : [];
+  const mergedBerita = [...serverBerita];
+  const existingTitles = new Set(serverBerita.map(b => String(b.judul || "").toLowerCase().slice(0, 50)));
+
+  for (const liveArt of clientFetchedNews) {
+    const key = String(liveArt.judul || "").toLowerCase().slice(0, 50);
+    if (!existingTitles.has(key)) {
+      existingTitles.add(key);
+      mergedBerita.push(liveArt);
+    }
+  }
+
+  const headlineUtama = (newsState.headline_utama && newsState.headline_utama !== "Menunggu pembaruan data makro...")
+    ? newsState.headline_utama
+    : (mergedBerita[0]?.judul || "Menunggu pembaruan data makro...");
+
+  const ringkasanMakro = (newsState.ringkasan_makro && newsState.ringkasan_makro !== "-")
+    ? newsState.ringkasan_makro
+    : (mergedBerita[0]?.ringkasan || "-");
+
+  setElText("news-headline-utama", headlineUtama);
+  setElText("news-ringkasan-makro", ringkasanMakro);
+  setElText("sidebar-macro-headline", headlineUtama);
 
   const sideBadge = document.getElementById("sidebar-risk-badge");
   if (sideBadge) {
@@ -2734,15 +3130,15 @@ function perbaruiTampilanBeritaDanMakro() {
           <span class="text-xs font-mono font-extrabold text-rose-400 uppercase tracking-wider">⚠ MACRO RISK GUARD — SINYAL DITAHAN</span>
           <span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300">RISK ${score}/10</span>
         </div>
-        <p class="text-sm font-bold text-white">${newsState.headline_utama || appState.shock_headline}</p>
-        <p class="text-xs text-slate-300 leading-relaxed">${newsState.ringkasan_makro || appState.shock_reason}</p>
+        <p class="text-sm font-bold text-white">${headlineUtama || appState.shock_headline}</p>
+        <p class="text-xs text-slate-300 leading-relaxed">${ringkasanMakro || appState.shock_reason}</p>
       `;
     } else if (newsState.regime === "BULLISH_CATALYST") {
       banner.classList.remove("hidden");
       banner.className = "bg-surface border border-[#1B4B39] rounded-2xl p-4 space-y-1 animate-card";
       banner.innerHTML = `
         <span class="text-[11px] font-mono font-bold text-[#00D67E] uppercase">KATALIS MAKRO POSITIF</span>
-        <p class="text-xs font-semibold text-white">${newsState.headline_utama}</p>
+        <p class="text-xs font-semibold text-white">${headlineUtama}</p>
       `;
     } else {
       banner.classList.add("hidden");
@@ -2752,13 +3148,12 @@ function perbaruiTampilanBeritaDanMakro() {
   const newsContainer = document.getElementById("container-berita");
   if (!newsContainer) return;
 
-  const beritaList = newsState.berita_valid || [];
-  if (beritaList.length === 0) {
-    newsContainer.innerHTML = `<div class="md:col-span-2 bg-surface border border-stroke rounded-2xl p-8 text-center text-xs text-slate-400">Belum ada berita valid yang dikurasi hari ini.</div>`;
+  if (mergedBerita.length === 0) {
+    newsContainer.innerHTML = `<div class="md:col-span-2 bg-surface border border-stroke rounded-2xl p-8 text-center text-xs text-slate-400">Memuat kurasi berita pasar modal terkini...</div>`;
     return;
   }
 
-  newsContainer.innerHTML = beritaList.map(b => {
+  newsContainer.innerHTML = mergedBerita.map(b => {
     const isShock = b.dampak === "GUNCANGAN";
     const isPos = b.dampak === "POSITIF";
     const tagStyle = isShock
@@ -2796,13 +3191,13 @@ function perbaruiTampilanBeritaDanMakro() {
           </div>
 
           <div class="p-4 sm:p-5 space-y-2">
-            <h3 class="text-sm font-bold text-white leading-snug">${b.judul}</h3>
-            <p class="text-xs text-slate-300 leading-relaxed">${b.ringkasan}</p>
+            <h3 class="text-sm font-bold text-white leading-snug">${escapeHtmlAttr(b.judul)}</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">${escapeHtmlAttr(b.ringkasan)}</p>
           </div>
         </div>
 
         <div class="px-4 sm:px-5 pb-4 pt-2.5 border-t border-stroke flex items-center justify-between gap-2">
-          <span class="text-[10px] font-mono text-slate-400 truncate">${b.waktu || "Terkini"}</span>
+          <span class="text-[10px] font-mono text-slate-400 truncate">${escapeHtmlAttr(b.waktu || "Terkini")}</span>
           <a href="${escapeHtmlAttr(b.link)}" target="_blank" rel="noopener" class="text-[11px] font-mono font-semibold text-[#00D67E] hover:underline shrink-0">Baca Sumber ↗</a>
         </div>
       </article>`;
@@ -3189,33 +3584,38 @@ function normalizeHistoryItems() {
     const tanggalCall = raw.tanggal_call || raw.tanggal_bursa || raw.tanggal || fallbackDate || "-";
     const jamCall = raw.jam_call || (fallbackType === "BPJS" ? "08:00 WIB" : "-");
     const entry = Number(raw.harga_entry || raw.harga_close || raw.harga_sekarang || raw.entry || 0);
-    const maxBeli = Number(raw.max_beli_pagi || raw.area_beli_max || entry);
-    const cal = kalibrasiLevelTpsl(maxBeli || entry, raw.target_tp || raw.target_tp1 || raw.tp, raw.cut_loss || raw.sl, fallbackType);
+    const maxBeli = Number(raw.max_beli_pagi || raw.area_beli_max || raw.area_akumulasi_max || entry);
+    const cal = kalibrasiLevelTpsl(
+      maxBeli || entry,
+      raw.target_tp || raw.target_tp1 || raw.target_tp_50 || raw.tp,
+      raw.cut_loss || raw.batas_invalidasi_sl || raw.sl,
+      fallbackType
+    );
     const tp = cal.tp;
     const sl = cal.sl;
     const exitPrice = Number(raw.harga_exit || raw.exit_price || raw.close_aktual || 0);
-    const rawStatus = String(raw.hasil || raw.status_hasil || raw.status_exit || raw.status || "").toUpperCase();
+    const rawStatus = String(raw.hasil || raw.status_hasil || raw.status_exit || raw.status_live_tpsl || raw.status || "").toUpperCase();
 
     let statusKategori = "ACTIVE";
     let statusLabel = "CALL AKTIF";
 
     if (rawStatus.includes("TP") || rawStatus.includes("PROFIT") || rawStatus.includes("WIN") || (exitPrice > 0 && tp > 0 && exitPrice >= tp)) {
       statusKategori = "TP";
-      statusLabel = rawStatus || "KENA TP";
+      statusLabel = "KENA TP ✓";
     } else if (rawStatus.includes("SL") || rawStatus.includes("CUT") || rawStatus.includes("LOSS") || (exitPrice > 0 && sl > 0 && exitPrice <= sl)) {
       statusKategori = "SL";
-      statusLabel = rawStatus || "KENA SL";
+      statusLabel = "KENA SL ✕";
     } else if (rawStatus.includes("EXIT") || rawStatus.includes("SELESAI") || rawStatus.includes("CLOSE") || rawStatus.includes("EXPIRED")) {
       statusKategori = "TP";
       statusLabel = rawStatus;
     }
 
-    const key = `${tanggalCall}_${raw.ticker}_${fallbackType}`;
+    const key = `${tanggalCall}_${String(raw.ticker).toUpperCase()}_${fallbackType}`;
     if (seenKeys.has(key)) return;
     seenKeys.add(key);
 
     items.push({
-      ticker: raw.ticker,
+      ticker: String(raw.ticker).toUpperCase(),
       strategi: raw.strategi || fallbackType,
       sinyal: raw.sinyal || raw.status_scalp || "CALL",
       tanggal_call: tanggalCall,
@@ -3227,10 +3627,84 @@ function normalizeHistoryItems() {
       exit_price: exitPrice,
       status_kategori: statusKategori,
       status_label: statusLabel,
-      alasan: raw.alasan || raw.catatan || "-"
+      alasan: raw.alasan || raw.catatan || raw.katalis_korporasi || "-"
     });
   };
 
+  // 1. Gabungkan Sinyal BPJS Live (termasuk yang baru HIT TP / HIT SL)
+  if (Array.isArray(appState.daftar_sinyal) && appState.daftar_sinyal.length > 0) {
+    const jamBpjs = formatWaktuWIB(appState.updated_at);
+    appState.daftar_sinyal.forEach(s => {
+      const merged = getMergedLiveSignal(s, "BPJS");
+      const liveHit = merged.status_live_tpsl === "HIT TP" ? "KENA TP" : merged.status_live_tpsl === "HIT SL" ? "KENA SL" : "";
+      const payload = {
+        ...merged,
+        strategi: "BPJS",
+        tanggal_call: merged.tanggal_call || appState.tanggal_bursa,
+        jam_call: merged.jam_call || jamBpjs,
+        hasil: merged.hasil || liveHit,
+        harga_exit: merged.harga_exit || (liveHit ? merged.harga_live : 0)
+      };
+      if (liveHit) sinkronkanHitKeFirebaseHistory(payload);
+      pushNormalized(payload, appState.tanggal_bursa, "BPJS");
+    });
+  }
+
+  // 2. Gabungkan Radar Scalping Live (yang sudah HIT TP / HIT SL langsung masuk Riwayat)
+  if (Array.isArray(scalpState.daftar_scalping) && scalpState.daftar_scalping.length > 0) {
+    const tglScalp = scalpState.tanggal && scalpState.tanggal !== "-" ? scalpState.tanggal : getWIBDateStr();
+    const jamScalp = scalpState.updated_wib && scalpState.updated_wib !== "-" ? scalpState.updated_wib : formatWaktuWIB(new Date().toISOString());
+    scalpState.daftar_scalping.forEach(s => {
+      const merged = getMergedLiveScalp(s);
+      const liveHit = merged.status_live_tpsl === "HIT TP" ? "KENA TP" : merged.status_live_tpsl === "HIT SL" ? "KENA SL" : "";
+      if (liveHit || merged.hasil) {
+        const payload = {
+          ...merged,
+          strategi: "SCALPING",
+          sinyal: merged.status_scalp || "SCALP",
+          tanggal_call: merged.tanggal_call || tglScalp,
+          jam_call: merged.jam_call || jamScalp,
+          harga_entry: merged.area_beli_max || merged.harga_sekarang,
+          max_beli_pagi: merged.area_beli_max,
+          target_tp: merged.target_tp1,
+          cut_loss: merged.cut_loss,
+          hasil: merged.hasil || liveHit,
+          harga_exit: merged.harga_exit || merged.harga_sekarang,
+          alasan: merged.catatan || "-"
+        };
+        if (liveHit) sinkronkanHitKeFirebaseHistory(payload);
+        pushNormalized(payload, tglScalp, "SCALPING");
+      }
+    });
+  }
+
+  // 3. Gabungkan Investment (+50%) Live jika menyentuh TP atau SL
+  if (Array.isArray(investmentState.daftar_investment) && investmentState.daftar_investment.length > 0) {
+    const tglInv = investmentState.tanggal_bursa && investmentState.tanggal_bursa !== "-" ? investmentState.tanggal_bursa : getWIBDateStr();
+    investmentState.daftar_investment.forEach(s => {
+      const merged = getMergedLiveSignal(s, "INVESTMENT");
+      const liveHit = merged.status_live_tpsl === "HIT TP" ? "KENA TP" : merged.status_live_tpsl === "HIT SL" ? "KENA SL" : "";
+      if (liveHit || merged.hasil) {
+        const payload = {
+          ...merged,
+          strategi: "INVESTMENT",
+          sinyal: merged.status_kelayakan || "INVEST",
+          tanggal_call: merged.tanggal_call || tglInv,
+          jam_call: merged.jam_call || formatWaktuWIB(investmentState.updated_at),
+          harga_entry: merged.area_akumulasi_max || merged.harga_close,
+          target_tp: merged.target_tp_50,
+          cut_loss: merged.batas_invalidasi_sl,
+          hasil: merged.hasil || liveHit,
+          harga_exit: merged.harga_exit || merged.harga_live,
+          alasan: merged.katalis_korporasi || "-"
+        };
+        if (liveHit) sinkronkanHitKeFirebaseHistory(payload);
+        pushNormalized(payload, tglInv, "INVESTMENT");
+      }
+    });
+  }
+
+  // 4. Gabungkan Riwayat Permanen dari Firebase bpjs_history
   if (historyRawData) {
     if (Array.isArray(historyRawData)) {
       historyRawData.forEach(entry => {
@@ -3251,24 +3725,6 @@ function normalizeHistoryItems() {
         }
       });
     }
-  }
-
-  if (Array.isArray(appState.daftar_sinyal) && appState.daftar_sinyal.length > 0) {
-    const jamBpjs = formatWaktuWIB(appState.updated_at);
-    appState.daftar_sinyal.forEach(s => {
-      const merged = getMergedLiveSignal(s, "BPJS");
-      const liveHit = merged.status_live_tpsl === "HIT TP" ? "KENA TP" : merged.status_live_tpsl === "HIT SL" ? "KENA SL" : "";
-      pushNormalized(
-        {
-          ...merged,
-          jam_call: jamBpjs,
-          hasil: merged.hasil || liveHit,
-          harga_exit: merged.harga_exit || (liveHit ? merged.harga_live : 0)
-        },
-        appState.tanggal_bursa,
-        "BPJS"
-      );
-    });
   }
 
   return items.sort((a, b) => String(b.tanggal_call).localeCompare(String(a.tanggal_call)));
@@ -3402,7 +3858,15 @@ function gantiMenu(tab) {
       }
     }
   });
-  if (tab === "investment") renderInvestment(true);
+  if (tab === "investment") {
+    renderInvestment(true);
+    sinkronkanLiveMarketClient(true);
+  }
+  if (tab === "history") renderHistory();
+  if (tab === "berita") {
+    perbaruiTampilanBeritaDanMakro();
+    sinkronkanBeritaLiveClient(true);
+  }
   if (tab === "admin" && isAdminUser) renderAdminMonitor();
 }
 
@@ -3895,6 +4359,7 @@ setInterval(() => {
   updateClockWIB();
   if (currentUser && listenersStarted) {
     sinkronkanLiveMarketClient(!initialClientSyncDone);
+    sinkronkanBeritaLiveClient(false);
   }
 }, 5000);
 initPWAManager();
