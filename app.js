@@ -1,6 +1,7 @@
 /* =========================================================
    call you — STAR GROUP | Main Application Logic (app.js)
    Anti-Flicker Live Chart + Dynamic Live % + Validated TP/SL
+   Pure GitHub Pages + Firebase RTDB Live Engine
    ========================================================= */
 
 const FIREBASE_WEB_API_KEY = "AIzaSyD8QSMhRk9Unxab2kzND-e8AG6AcO2QIbM";
@@ -424,88 +425,76 @@ async function fetchYahooLiveBrowser(ticker, fallbackClose = 0, highResolution1m
   const cb = Date.now();
   const intervalParam = highResolution1m ? "1m" : "5m";
 
-  // 1. Jalur Utama: Vercel Serverless Proxy (/api/quote) — Anti CORS & Anti Limit
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
-    const localUrl = `/api/quote?symbol=${encodeURIComponent(tk)}&interval=${intervalParam}&_cb=${cb}`;
-    const res = await fetch(localUrl, { signal: controller.signal, cache: "no-store" });
-    clearTimeout(timer);
+  // 1. Jalur Utama GitHub Pages: Google Finance IDX (Anti-Crumb & Anti-Block)
+  const gUrl = `https://www.google.com/finance/quote/${encodeURIComponent(tk)}:IDX?_cb=${cb}`;
+  const htmlProxies = [
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(gUrl)}`,
+    `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(gUrl)}`,
+    `https://corsproxy.org/?${encodeURIComponent(gUrl)}`
+  ];
 
-    if (res.ok) {
-      const data = await res.json();
-      const rawLive = Number(data?.price || 0);
+  for (const proxyUrl of htmlProxies) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      const res = await fetch(proxyUrl, { signal: controller.signal, cache: "no-store" });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+
+      const html = await res.text();
+      const lastMatch = html.match(/data-last-price="([0-9.]+)"/);
+      const prevMatch = html.match(/data-previous-close="([0-9.]+)"/);
+      const rawLive = Number(lastMatch?.[1] || 0);
+
       if (rawLive > 0) {
-        const todayWIB = getWIBDateStr();
-        const feedTs = Number(data?.marketTime || Math.floor(Date.now() / 1000));
-        const feedDate = getWIBDateStr(new Date(feedTs * 1000));
-        const isToday = feedDate === todayWIB;
-
-        const yahooPrev = Number(data?.prevClose || 0);
-        const basePrev = (isToday && fallbackClose > 0)
-          ? fallbackClose
-          : (yahooPrev > 0 ? yahooPrev : (fallbackClose > 0 ? fallbackClose : rawLive));
-
+        const gPrev = Number(prevMatch?.[1] || 0);
+        const basePrev = fallbackClose > 0 ? fallbackClose : (gPrev > 0 ? gPrev : rawLive);
         const persenLive = basePrev > 0
           ? Number((((rawLive - basePrev) / basePrev) * 100).toFixed(2))
-          : Number(data?.changePct || 0);
+          : 0;
 
-        const rawSeries = Array.isArray(data?.series) ? data.series : [];
-        let highToday = Math.round(rawLive);
-        let lowToday = Math.round(rawLive);
-        let firstOpen = 0;
+        const nowSec = Math.floor(Date.now() / 1000);
+        const localTicks = rekamTickLokal(tk, rawLive, nowSec);
+        const oldCache = clientLiveCache[tk];
 
-        const mappedSeries = rawSeries
-          .filter(pt => Number(pt?.value || 0) > 0)
-          .map(pt => {
-            const px = Math.round(Number(pt.value));
-            const tsSec = Number(pt.time || feedTs);
-            const ptDate = getWIBDateStr(new Date(tsSec * 1000));
-            if (ptDate === todayWIB) {
-              if (firstOpen === 0) firstOpen = px;
-              if (px > highToday) highToday = px;
-              if (px < lowToday) lowToday = px;
-            }
-            const jamStr = new Date(tsSec * 1000).toLocaleTimeString("id-ID", {
-              timeZone: "Asia/Jakarta",
-              hour: "2-digit",
-              minute: "2-digit"
-            });
-            return { time: jamStr, ts: tsSec, price: px, high: px, low: px };
-          });
+        const openPx = isAfterMarketOpenTodayWIB()
+          ? (Number(oldCache?.harga_open || 0) || Math.round(rawLive))
+          : null;
+        const highToday = Math.max(Math.round(rawLive), Number(oldCache?.high_today || 0));
+        const lowCandidates = [Math.round(rawLive), Number(oldCache?.low_today || 0)].filter(v => v > 0);
+        const lowToday = lowCandidates.length > 0 ? Math.min(...lowCandidates) : Math.round(rawLive);
 
-        const localTicks = rekamTickLokal(tk, rawLive, feedTs);
-        const finalSeries = mappedSeries.length >= 2 ? mappedSeries.slice(-120) : localTicks;
-        const feedClockWIB = new Date(feedTs * 1000).toLocaleTimeString("id-ID", {
+        const feedClockWIB = new Date(nowSec * 1000).toLocaleTimeString("id-ID", {
           timeZone: "Asia/Jakarta",
           hour: "2-digit",
-          minute: "2-digit"
+          minute: "2-digit",
+          second: "2-digit"
         }) + " WIB";
 
         return {
           prev_close: Math.round(basePrev),
-          harga_open: isAfterMarketOpenTodayWIB() && isToday && firstOpen > 0 ? firstOpen : null,
+          harga_open: openPx,
           harga_live: Math.round(rawLive),
           persen_live: persenLive,
           high_today: highToday,
           low_today: lowToday,
-          intraday_series: finalSeries,
-          feed_ts: feedTs,
+          intraday_series: localTicks,
+          feed_ts: nowSec,
           feed_clock_wib: feedClockWIB,
           live_updated_wib: formatWaktuWIB(new Date().toISOString())
         };
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
 
-  // 2. Jalur Cadangan: Yahoo Finance via Multi-Proxy (jika /api/quote belum ter-deploy)
+  // 2. Jalur Cadangan: Yahoo Finance via Multi-Proxy
   const targetUrl1 = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(tk + ".JK")}?range=1d&interval=${intervalParam}&_cb=${cb}`;
   const targetUrl2 = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(tk + ".JK")}?range=1d&interval=${intervalParam}&_cb=${cb}`;
 
   const fallbackCandidates = [
     { url: `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl1)}`, wrapped: true },
-    { url: `https://corsproxy.io/?${encodeURIComponent(targetUrl2)}`, wrapped: false },
-    { url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl1)}`, wrapped: false }
+    { url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl1)}`, wrapped: false },
+    { url: `https://corsproxy.org/?${encodeURIComponent(targetUrl2)}`, wrapped: false }
   ];
 
   for (const item of fallbackCandidates) {
@@ -567,9 +556,11 @@ function getMergedLiveSignal(item, modeOverride = null) {
     statusGap = openPx <= maxEntry ? "LAYAK BELI" : "LEWATI GAP";
   }
 
-  const intraSeries = (Array.isArray(cached?.intraday_series) && cached.intraday_series.length >= 1)
-    ? cached.intraday_series
-    : (Array.isArray(item.intraday_series) ? item.intraday_series : []);
+  const cachedSeries = Array.isArray(cached?.intraday_series) ? cached.intraday_series : [];
+  const fbSeries = Array.isArray(item.intraday_series) ? item.intraday_series : [];
+  const intraSeries = cachedSeries.length >= fbSeries.length && cachedSeries.length >= 1
+    ? cachedSeries
+    : fbSeries;
 
   const highPx = Math.max(livePx, Number(cached?.high_today || 0), Number(item.high_today || 0));
   const lowCandidates = [livePx, Number(cached?.low_today || 0), Number(item.low_today || 0)].filter(v => v > 0);
@@ -626,9 +617,12 @@ function getMergedLiveScalp(s) {
   }
 
   let lonjakan5m = Number(s.lonjakan_5m || 0);
-  const intra = (Array.isArray(cached?.intraday_series) && cached.intraday_series.length >= 2)
-    ? cached.intraday_series
-    : (Array.isArray(s.intraday_series) ? s.intraday_series : []);
+  const cachedSeries = Array.isArray(cached?.intraday_series) ? cached.intraday_series : [];
+  const fbSeries = Array.isArray(s.intraday_series) ? s.intraday_series : [];
+  const intra = cachedSeries.length >= fbSeries.length && cachedSeries.length >= 2
+    ? cachedSeries
+    : fbSeries;
+
   if (intra.length >= 2) {
     const prevBar = Number(intra[intra.length - 2]?.price || intra[intra.length - 2] || 0);
     const lastBar = Number(intra[intra.length - 1]?.price || intra[intra.length - 1] || 0);
