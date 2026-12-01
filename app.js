@@ -20,6 +20,7 @@ let deferredInstallPrompt = null;
 
 let activeTvChart = null;
 let activeTvSeries = null;
+let activeTvResizeObserver = null;
 let activeModalChartMeta = null;
 let modalLivePollTimer = null;
 let lastClientSyncMs = 0;
@@ -92,6 +93,18 @@ let clientRuntimeErrors = [];
 
 /* ----------------- HELPER, FRAKSI BEI & FORMATTER ----------------- */
 
+function setElText(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+  return el;
+}
+
+function setElHtml(id, html) {
+  const el = document.getElementById(id);
+  if (el) el.innerHTML = html;
+  return el;
+}
+
 function escapeHtmlAttr(str) {
   return String(str || "")
     .replace(/&/g, "&amp;")
@@ -136,6 +149,16 @@ function roundToIdxTick(price, mode = "nearest") {
 function kalibrasiLevelTpsl(rawEntry, rawTp, rawSl, mode = "BPJS") {
   const entry = roundToIdxTick(Math.max(50, Number(rawEntry || 50)), "ceil");
   const tick = getIdxTick(entry);
+
+  if (mode === "INVESTMENT") {
+    const cleanTp = roundToIdxTick(Number(rawTp || 0), "ceil");
+    const cleanSl = roundToIdxTick(Number(rawSl || 0), "floor");
+    return {
+      entry,
+      tp: cleanTp > entry ? cleanTp : roundToIdxTick(entry * 1.5, "ceil"),
+      sl: cleanSl > 0 && cleanSl < entry ? cleanSl : roundToIdxTick(entry * 0.88, "floor")
+    };
+  }
 
   let sl = roundToIdxTick(Number(rawSl || 0), "floor");
   const defaultSlPct = mode === "SCALPING" ? 0.985 : 0.98;
@@ -236,8 +259,7 @@ function formatTanggalJamWIB(val) {
 function updateClockWIB() {
   const wib = getWIBDate();
   const str = `${String(wib.getHours()).padStart(2, "0")}:${String(wib.getMinutes()).padStart(2, "0")} WIB`;
-  const el = document.getElementById("clock-wib");
-  if (el) el.textContent = str;
+  setElText("clock-wib", str);
 }
 
 function showToast(pesan, tipe = "info") {
@@ -508,10 +530,11 @@ async function fetchYahooLiveBrowser(ticker, fallbackClose = 0, highResolution1m
   return null;
 }
 
-function getMergedLiveSignal(item) {
+function getMergedLiveSignal(item, modeOverride = null) {
   if (!item || !item.ticker) return item;
   const tk = String(item.ticker).toUpperCase();
   const cached = clientLiveCache[tk];
+  const mode = modeOverride || item.strategyType || "BPJS";
 
   const fbOpen = Number(item.harga_open || 0);
   const fbLive = Number(item.harga_live || 0);
@@ -522,10 +545,10 @@ function getMergedLiveSignal(item) {
   const closePrev = Number(item.harga_close || item.prev_close || cached?.prev_close || 0);
   const livePx = cLive > 0 ? cLive : (fbLive > 0 ? fbLive : closePrev);
 
-  const rawMaxEntry = Number(item.max_beli_pagi || item.area_beli_max || closePrev);
-  const rawTp = Number(item.target_tp || item.target_tp1 || 0);
-  const rawSl = Number(item.cut_loss || 0);
-  const { entry: maxEntry, tp, sl } = kalibrasiLevelTpsl(rawMaxEntry, rawTp, rawSl, "BPJS");
+  const rawMaxEntry = Number(item.max_beli_pagi || item.area_beli_max || item.area_akumulasi_max || closePrev);
+  const rawTp = Number(item.target_tp || item.target_tp1 || item.target_tp_50 || 0);
+  const rawSl = Number(item.cut_loss || item.batas_invalidasi_sl || 0);
+  const { entry: maxEntry, tp, sl } = kalibrasiLevelTpsl(rawMaxEntry, rawTp, rawSl, mode);
 
   let persenLive = Number(item.persen_naik || item.persen_harian || 0);
   if (typeof cached?.persen_live === "number" && (cLive > 0 || cached.persen_live !== 0)) {
@@ -879,21 +902,26 @@ function perbaruiModalChartLive() {
   if (!modal || modal.classList.contains("hidden")) return;
 
   const tk = activeModalChartMeta.ticker;
+  const stratMode = activeModalChartMeta.strategyType || "BPJS";
   const cached = clientLiveCache[tk];
 
-  const liveObj = getMergedLiveSignal({
-    ticker: tk,
-    harga_close: activeModalChartMeta.close,
-    harga_live: activeModalChartMeta.live,
-    harga_open: activeModalChartMeta.open,
-    persen_naik: activeModalChartMeta.pct,
-    max_beli_pagi: activeModalChartMeta.entry,
-    target_tp: activeModalChartMeta.tp,
-    cut_loss: activeModalChartMeta.sl,
-    high_today: activeModalChartMeta.highToday,
-    low_today: activeModalChartMeta.lowToday,
-    intraday_series: activeModalChartMeta.intradaySeries
-  });
+  const liveObj = getMergedLiveSignal(
+    {
+      ticker: tk,
+      strategyType: stratMode,
+      harga_close: activeModalChartMeta.close,
+      harga_live: activeModalChartMeta.live,
+      harga_open: activeModalChartMeta.open,
+      persen_naik: activeModalChartMeta.pct,
+      max_beli_pagi: activeModalChartMeta.entry,
+      target_tp: activeModalChartMeta.tp,
+      cut_loss: activeModalChartMeta.sl,
+      high_today: activeModalChartMeta.highToday,
+      low_today: activeModalChartMeta.lowToday,
+      intraday_series: activeModalChartMeta.intradaySeries
+    },
+    stratMode
+  );
 
   const liveVal = Math.max(1, Number(liveObj.harga_live || activeModalChartMeta.close || 100));
   const livePct = Number(liveObj.persen_live ?? activeModalChartMeta.pct ?? 0);
@@ -929,7 +957,15 @@ function perbaruiModalChartLive() {
     } catch (_) {}
   }
 
-  terapkanBadgeStatusModal(liveObj.status_live_tpsl, activeModalChartMeta.baseBadge);
+  const statusAktual = deteksiHitTpslKronologis(
+    intraArr,
+    activeModalChartMeta.tp,
+    activeModalChartMeta.sl,
+    Math.max(liveVal, Number(liveObj.high_today || 0)),
+    Math.min(liveVal, Number(liveObj.low_today || liveVal)),
+    liveObj.status_live_tpsl
+  );
+  terapkanBadgeStatusModal(statusAktual, activeModalChartMeta.baseBadge);
 
   const subEl = document.getElementById("chart-modal-subtitle");
   if (subEl) {
@@ -944,7 +980,10 @@ function perbaruiModalChartLive() {
 
 function bukaModalChart(sinyal) {
   const ticker = String(sinyal.ticker || "IDX").replace("IDX:", "").toUpperCase();
-  const modeStrat = String(sinyal.strategyType || (String(sinyal.badge || "").includes("SCALP") ? "SCALPING" : "BPJS"));
+  const modeStrat = String(
+    sinyal.strategyType || (String(sinyal.badge || "").includes("SCALP") ? "SCALPING" : "BPJS")
+  ).toUpperCase();
+
   const cal = kalibrasiLevelTpsl(
     sinyal.entry || sinyal.close || 100,
     sinyal.tp,
@@ -952,18 +991,22 @@ function bukaModalChart(sinyal) {
     modeStrat
   );
 
-  const merged = getMergedLiveSignal({
-    ticker,
-    harga_close: sinyal.close,
-    harga_live: sinyal.live,
-    harga_open: sinyal.open,
-    persen_naik: sinyal.pct,
-    max_beli_pagi: cal.entry,
-    target_tp: cal.tp,
-    cut_loss: cal.sl,
-    intraday_series: sinyal.intradaySeries,
-    riwayat_harga: sinyal.series
-  });
+  const merged = getMergedLiveSignal(
+    {
+      ticker,
+      strategyType: modeStrat,
+      harga_close: sinyal.close,
+      harga_live: sinyal.live,
+      harga_open: sinyal.open,
+      persen_naik: sinyal.pct,
+      max_beli_pagi: cal.entry,
+      target_tp: cal.tp,
+      cut_loss: cal.sl,
+      intraday_series: sinyal.intradaySeries,
+      riwayat_harga: sinyal.series
+    },
+    modeStrat
+  );
 
   const entry = cal.entry;
   const tp = cal.tp;
@@ -974,33 +1017,46 @@ function bukaModalChart(sinyal) {
   const badgeText = sinyal.badge || "BUY";
   const baseSubtitle = sinyal.subtitle || "Garis Level Entry, Target TP, & Cut Loss SL";
 
-  document.getElementById("chart-modal-ticker").textContent = `IDX:${ticker}`;
+  setElText("chart-modal-ticker", `IDX:${ticker}`);
   terapkanBadgeStatusModal(merged.status_live_tpsl, badgeText);
 
   const pctText = formatPersenDinamis(livePct);
   const pctColor = livePct >= 0 ? "text-[#00D67E]" : "text-rose-400";
   const cached = clientLiveCache[ticker];
   const feedInfo = cached?.feed_clock_wib ? ` • Feed ${cached.feed_clock_wib}` : "";
-  document.getElementById("chart-modal-subtitle").innerHTML =
-    `${isMarketOpenWIB() ? "LIVE" : "LAST"} <strong class="text-white">${formatIdr(closePrice)}</strong> <span class="${pctColor} font-bold">(${pctText})</span>${openPrice > 0 ? ` • Open: ${formatIdr(openPrice)}` : ""}${feedInfo} • ${escapeHtmlAttr(baseSubtitle)}`;
+  setElHtml(
+    "chart-modal-subtitle",
+    `${isMarketOpenWIB() ? "LIVE" : "LAST"} <strong class="text-white">${formatIdr(closePrice)}</strong> <span class="${pctColor} font-bold">(${pctText})</span>${openPrice > 0 ? ` • Open: ${formatIdr(openPrice)}` : ""}${feedInfo} • ${escapeHtmlAttr(baseSubtitle)}`
+  );
 
-  document.getElementById("chart-modal-tp").textContent = formatIdr(tp);
-  document.getElementById("chart-modal-entry").textContent = formatIdr(entry);
-  document.getElementById("chart-modal-sl").textContent = formatIdr(sl);
-  document.getElementById("chart-modal-reason").textContent = sinyal.reason || "Level eksekusi terukur berdasarkan analisis aliran dana & volatilitas.";
-  document.getElementById("chart-modal-tv-link").href = `https://www.tradingview.com/chart/?symbol=IDX:${ticker}`;
+  setElText("chart-modal-tp", formatIdr(tp));
+  setElText("chart-modal-entry", formatIdr(entry));
+  setElText("chart-modal-sl", formatIdr(sl));
+  setElText("chart-modal-reason", sinyal.reason || "Level eksekusi terukur berdasarkan analisis aliran dana & volatilitas.");
 
-  document.getElementById("chart-modal-copy-btn").onclick = () => {
-    const teks = `IDX:${ticker} [${badgeText}] | Max Entry: ${formatIdr(entry)} | Target TP: ${formatIdr(tp)} | Cut Loss SL: ${formatIdr(sl)}`;
-    navigator.clipboard.writeText(teks);
-    showToast(`Plan ${ticker} disalin!`, "ok");
-  };
+  const tvLinkEl = document.getElementById("chart-modal-tv-link");
+  if (tvLinkEl) tvLinkEl.href = `https://www.tradingview.com/chart/?symbol=IDX:${ticker}`;
+
+  const copyBtnEl = document.getElementById("chart-modal-copy-btn");
+  if (copyBtnEl) {
+    copyBtnEl.onclick = () => {
+      const teks = `IDX:${ticker} [${badgeText}] | Max Entry: ${formatIdr(entry)} | Target TP: ${formatIdr(tp)} | Cut Loss SL: ${formatIdr(sl)}`;
+      navigator.clipboard.writeText(teks);
+      showToast(`Plan ${ticker} disalin!`, "ok");
+    };
+  }
 
   const modal = document.getElementById("modal-signal-chart");
-  modal.classList.remove("hidden");
+  if (modal) modal.classList.remove("hidden");
 
   const container = document.getElementById("tv-lightweight-container");
+  if (!container) return;
+
   container.innerHTML = "";
+  if (activeTvResizeObserver) {
+    try { activeTvResizeObserver.disconnect(); } catch (_) {}
+    activeTvResizeObserver = null;
+  }
   if (activeTvChart) {
     try { activeTvChart.remove(); } catch (_) {}
     activeTvChart = null;
@@ -1024,12 +1080,30 @@ function bukaModalChart(sinyal) {
     });
     activeTvChart = chart;
 
-    const areaSeries = chart.addAreaSeries({
+    if (typeof ResizeObserver !== "undefined") {
+      activeTvResizeObserver = new ResizeObserver((entries) => {
+        if (!activeTvChart || !entries[0]) return;
+        const { width, height } = entries[0].contentRect;
+        if (width > 0 && height > 0) {
+          try {
+            activeTvChart.applyOptions({ width: Math.floor(width), height: Math.floor(height) });
+          } catch (_) {}
+        }
+      });
+      activeTvResizeObserver.observe(container);
+    }
+
+    const areaOptions = {
       lineColor: "#00D67E",
       topColor: "rgba(0, 214, 126, 0.28)",
       bottomColor: "rgba(0, 214, 126, 0.0)",
       lineWidth: 2
-    });
+    };
+
+    // Kompatibel LightweightCharts v4 (addAreaSeries) maupun v5+ (addSeries)
+    const areaSeries = typeof chart.addAreaSeries === "function"
+      ? chart.addAreaSeries(areaOptions)
+      : chart.addSeries(LightweightCharts.AreaSeries, areaOptions);
     activeTvSeries = areaSeries;
 
     const nowWibSec = Math.floor(Date.now() / 1000) + WIB_OFFSET_SEC;
@@ -1088,6 +1162,7 @@ function bukaModalChart(sinyal) {
 
     activeModalChartMeta = {
       ticker,
+      strategyType: modeStrat,
       close: Number(sinyal.close || closePrice),
       live: closePrice,
       open: openPrice,
@@ -1187,6 +1262,7 @@ function bukaModalChart(sinyal) {
       perbaruiModalChartLive();
       renderKartu(true);
       renderScalping(true);
+      renderInvestment(true);
     }
   };
   pollActiveTicker();
@@ -1198,7 +1274,12 @@ function tutupModalChart() {
     clearInterval(modalLivePollTimer);
     modalLivePollTimer = null;
   }
-  document.getElementById("modal-signal-chart").classList.add("hidden");
+  const modal = document.getElementById("modal-signal-chart");
+  if (modal) modal.classList.add("hidden");
+  if (activeTvResizeObserver) {
+    try { activeTvResizeObserver.disconnect(); } catch (_) {}
+    activeTvResizeObserver = null;
+  }
   if (activeTvChart) {
     try { activeTvChart.remove(); } catch (_) {}
     activeTvChart = null;
@@ -1393,10 +1474,9 @@ function perbaruiTampilanFilterHarga() {
   const labelText = maxHargaFilter > 0
     ? `Filter: ≤ ${formatIdr(maxHargaFilter)} (±${formatIdr(maxHargaFilter * 100)}/lot)`
     : "Filter: Semua Harga";
-  const lbl1 = document.getElementById("label-aktif-harga-bpjs");
-  const lbl2 = document.getElementById("label-aktif-harga-scalp");
-  if (lbl1) lbl1.textContent = labelText;
-  if (lbl2) lbl2.textContent = labelText;
+  setElText("label-aktif-harga-bpjs", labelText);
+  setElText("label-aktif-harga-scalp", labelText);
+  setElText("label-aktif-harga-inv", labelText);
 
   document.querySelectorAll(".price-preset-btn").forEach(btn => {
     const btnVal = Number(btn.getAttribute("data-price-btn"));
@@ -1498,22 +1578,22 @@ function evaluasiKelayakanScalp(s) {
 /* ----------------- FIREBASE AUTH & SUBSCRIPTION GATE ----------------- */
 
 function tampilkanGatePending(email) {
-  document.getElementById("main-app").classList.add("hidden");
-  document.getElementById("auth-gate").classList.remove("hidden");
-  document.getElementById("auth-state-login").classList.add("hidden");
-  document.getElementById("auth-state-expired").classList.add("hidden");
-  document.getElementById("auth-state-pending").classList.remove("hidden");
-  document.getElementById("pending-user-email").textContent = email;
+  document.getElementById("main-app")?.classList.add("hidden");
+  document.getElementById("auth-gate")?.classList.remove("hidden");
+  document.getElementById("auth-state-login")?.classList.add("hidden");
+  document.getElementById("auth-state-expired")?.classList.add("hidden");
+  document.getElementById("auth-state-pending")?.classList.remove("hidden");
+  setElText("pending-user-email", email);
 }
 
 function tampilkanGateExpired(email, expiresAt) {
-  document.getElementById("main-app").classList.add("hidden");
-  document.getElementById("auth-gate").classList.remove("hidden");
-  document.getElementById("auth-state-login").classList.add("hidden");
-  document.getElementById("auth-state-pending").classList.add("hidden");
-  document.getElementById("auth-state-expired").classList.remove("hidden");
-  document.getElementById("expired-user-email").textContent = email;
-  document.getElementById("expired-date-label").textContent = formatTanggalJamWIB(expiresAt);
+  document.getElementById("main-app")?.classList.add("hidden");
+  document.getElementById("auth-gate")?.classList.remove("hidden");
+  document.getElementById("auth-state-login")?.classList.add("hidden");
+  document.getElementById("auth-state-pending")?.classList.add("hidden");
+  document.getElementById("auth-state-expired")?.classList.remove("hidden");
+  setElText("expired-user-email", email);
+  setElText("expired-date-label", formatTanggalJamWIB(expiresAt));
 }
 
 function evaluasiAksesMember(user, uData) {
@@ -1568,7 +1648,7 @@ function initFirebaseApp() {
   });
 
   firebase.auth().onAuthStateChanged(async (user) => {
-    document.getElementById("boot-loader").classList.add("hidden");
+    document.getElementById("boot-loader")?.classList.add("hidden");
     sinkronkanStatusPWA();
 
     if (!user) {
@@ -1583,16 +1663,16 @@ function initFirebaseApp() {
       tutupModalSettings();
       tutupModalChart();
       gantiMenu("sinyal");
-      document.getElementById("main-app").classList.add("hidden");
+      document.getElementById("main-app")?.classList.add("hidden");
       document.getElementById("btn-admin-settings")?.classList.add("hidden");
-      document.getElementById("nav-admin").classList.add("hidden");
-      document.getElementById("view-admin").classList.add("hidden");
-      document.getElementById("admin-sidebar-card").classList.add("hidden");
-      document.getElementById("admin-only-modal-panel").classList.add("hidden");
-      document.getElementById("auth-gate").classList.remove("hidden");
-      document.getElementById("auth-state-login").classList.remove("hidden");
-      document.getElementById("auth-state-pending").classList.add("hidden");
-      document.getElementById("auth-state-expired").classList.add("hidden");
+      document.getElementById("nav-admin")?.classList.add("hidden");
+      document.getElementById("view-admin")?.classList.add("hidden");
+      document.getElementById("admin-sidebar-card")?.classList.add("hidden");
+      document.getElementById("admin-only-modal-panel")?.classList.add("hidden");
+      document.getElementById("auth-gate")?.classList.remove("hidden");
+      document.getElementById("auth-state-login")?.classList.remove("hidden");
+      document.getElementById("auth-state-pending")?.classList.add("hidden");
+      document.getElementById("auth-state-expired")?.classList.add("hidden");
       return;
     }
 
@@ -1679,11 +1759,14 @@ async function logoutGoogle() {
 }
 
 function bukaTerminalUtama(user, uData = {}) {
-  document.getElementById("boot-loader").classList.add("hidden");
-  document.getElementById("auth-gate").classList.add("hidden");
-  document.getElementById("main-app").classList.remove("hidden");
-  document.getElementById("main-app").classList.add("flex");
-  document.getElementById("logged-user-label").textContent = user.email;
+  document.getElementById("boot-loader")?.classList.add("hidden");
+  document.getElementById("auth-gate")?.classList.add("hidden");
+  const mainApp = document.getElementById("main-app");
+  if (mainApp) {
+    mainApp.classList.remove("hidden");
+    mainApp.classList.add("flex");
+  }
+  setElText("logged-user-label", user.email);
   sinkronkanStatusPWA();
 
   const expiryBadge = document.getElementById("user-expiry-badge");
@@ -1707,20 +1790,20 @@ function bukaTerminalUtama(user, uData = {}) {
   const navAdmin = document.getElementById("nav-admin");
   const btnAdminSettings = document.getElementById("btn-admin-settings");
   if (isAdminUser) {
-    roleBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-[#00D67E] animate-pulse"></span> ADMIN`;
+    if (roleBadge) roleBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-[#00D67E] animate-pulse"></span> ADMIN`;
     if (btnAdminSettings) btnAdminSettings.classList.remove("hidden");
-    document.getElementById("admin-only-modal-panel").classList.remove("hidden");
-    document.getElementById("admin-sidebar-card").classList.remove("hidden");
+    document.getElementById("admin-only-modal-panel")?.classList.remove("hidden");
+    document.getElementById("admin-sidebar-card")?.classList.remove("hidden");
     if (navAdmin) {
       navAdmin.classList.remove("hidden");
       navAdmin.classList.add("inline-flex");
     }
   } else {
-    roleBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-[#00D67E] animate-pulse"></span> LIVE`;
+    if (roleBadge) roleBadge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-[#00D67E] animate-pulse"></span> LIVE`;
     if (btnAdminSettings) btnAdminSettings.classList.add("hidden");
-    document.getElementById("admin-only-modal-panel").classList.add("hidden");
-    document.getElementById("admin-sidebar-card").classList.add("hidden");
-    document.getElementById("view-admin").classList.add("hidden");
+    document.getElementById("admin-only-modal-panel")?.classList.add("hidden");
+    document.getElementById("admin-sidebar-card")?.classList.add("hidden");
+    document.getElementById("view-admin")?.classList.add("hidden");
     if (navAdmin) {
       navAdmin.classList.add("hidden");
       navAdmin.classList.remove("inline-flex");
@@ -2024,10 +2107,10 @@ function perbaruiTampilanKuotaAdmin() {
   const sisa = Math.max(0, limit - used);
   const groqCalls = metaState.groq_calls_today || 0;
 
-  document.getElementById("meta-ia-quota").textContent = `Tersisa ${sisa} / ${limit} req`;
-  document.getElementById("meta-groq-calls").textContent = `${groqCalls} panggilan hari ini`;
-  document.getElementById("sidebar-ia-quota").textContent = `${sisa} / ${limit}`;
-  document.getElementById("sidebar-groq-calls").textContent = `${groqCalls} hari ini`;
+  setElText("meta-ia-quota", `Tersisa ${sisa} / ${limit} req`);
+  setElText("meta-groq-calls", `${groqCalls} panggilan hari ini`);
+  setElText("sidebar-ia-quota", `${sisa} / ${limit}`);
+  setElText("sidebar-groq-calls", `${groqCalls} hari ini`);
 
   if (metaState.last_news_sync && metaState.last_news_sync !== "-") {
     const jamNews = new Date(metaState.last_news_sync).toLocaleTimeString("id-ID", {
@@ -2035,7 +2118,7 @@ function perbaruiTampilanKuotaAdmin() {
       hour: "2-digit",
       minute: "2-digit"
     });
-    document.getElementById("meta-sync-info").textContent = `Update berita terakhir: ${jamNews} WIB`;
+    setElText("meta-sync-info", `Update berita terakhir: ${jamNews} WIB`);
   }
 }
 
@@ -2314,10 +2397,7 @@ function renderAdminMonitor() {
   const levelFilter = document.getElementById("filter-admin-error-level")?.value || "ALL";
   const filteredErrors = allErrors.filter(e => levelFilter === "ALL" || e.level === levelFilter);
 
-  const totalPill = document.getElementById("admin-error-total-pill");
-  if (totalPill) {
-    totalPill.textContent = `${filteredErrors.length} catatan`;
-  }
+  setElText("admin-error-total-pill", `${filteredErrors.length} catatan`);
 
   const errContainer = document.getElementById("admin-error-list");
   if (!errContainer) return;
@@ -2397,8 +2477,7 @@ function renderInvestment(silentUpdate = false) {
     return matchHarga && matchPilar && matchStatus;
   });
 
-  const countEl = document.getElementById("count-investment-list");
-  if (countEl) countEl.textContent = `${filtered.length} emiten`;
+  setElText("count-investment-list", `${filtered.length} emiten`);
 
   if (investmentState.shock_halt || newsState.shock_halt) {
     container.innerHTML = `
@@ -2420,7 +2499,7 @@ function renderInvestment(silentUpdate = false) {
   } else {
     renderedOnceFlags.inv = true;
     container.innerHTML = filtered.map((rawItem, idx) => {
-      const item = getMergedLiveSignal(rawItem);
+      const item = getMergedLiveSignal(rawItem, "INVESTMENT");
       const isHigh = String(item.status_kelayakan || "").toUpperCase().includes("HIGH");
       const badgeKelayakan = isHigh
         ? "bg-[#00D67E] text-[#05140E] border-[#00D67E]"
@@ -2601,24 +2680,28 @@ function buatBannerFallbackBerita(isShock, isPos, sumberText, hiddenAwal = false
 function perbaruiTampilanBeritaDanMakro() {
   const strip = document.getElementById("macro-strip");
   const quotes = newsState.macro_quotes || [];
-  strip.innerHTML = quotes.map(q => {
-    const up = q.change_pct >= 0;
-    return `
-      <div class="shrink-0 bg-surface border border-stroke rounded-xl px-3.5 py-2 flex items-center justify-between gap-2.5">
-        <span class="text-[11px] font-bold text-slate-300 uppercase">${q.name}</span>
-        <div class="flex items-center gap-1.5 font-mono">
-          <span class="text-xs font-bold text-white">${Number(q.price).toLocaleString("id-ID")}</span>
-          <span class="text-[11px] font-bold ${up ? 'text-[#00D67E]' : 'text-rose-400'}">(${up ? '+' : ''}${q.change_pct}%)</span>
-        </div>
-      </div>`;
-  }).join("");
+  if (strip) {
+    strip.innerHTML = quotes.map(q => {
+      const up = q.change_pct >= 0;
+      return `
+        <div class="shrink-0 bg-surface border border-stroke rounded-xl px-3.5 py-2 flex items-center justify-between gap-2.5">
+          <span class="text-[11px] font-bold text-slate-300 uppercase">${q.name}</span>
+          <div class="flex items-center gap-1.5 font-mono">
+            <span class="text-xs font-bold text-white">${Number(q.price).toLocaleString("id-ID")}</span>
+            <span class="text-[11px] font-bold ${up ? 'text-[#00D67E]' : 'text-rose-400'}">(${up ? '+' : ''}${q.change_pct}%)</span>
+          </div>
+        </div>`;
+    }).join("");
+  }
 
   const score = newsState.risk_score || 3;
   const badgeRisk = document.getElementById("badge-risk");
-  badgeRisk.textContent = `Risk ${score}/10`;
-  badgeRisk.className = score >= 8
-    ? "ml-1 px-1.5 py-0.2 rounded-full bg-rose-500/20 text-[10px] font-mono text-rose-400 border border-rose-500/40"
-    : "ml-1 px-1.5 py-0.2 rounded-full bg-elevated text-[10px] font-mono text-slate-300 border border-stroke";
+  if (badgeRisk) {
+    badgeRisk.textContent = `Risk ${score}/10`;
+    badgeRisk.className = score >= 8
+      ? "ml-1 px-1.5 py-0.2 rounded-full bg-rose-500/20 text-[10px] font-mono text-rose-400 border border-rose-500/40"
+      : "ml-1 px-1.5 py-0.2 rounded-full bg-elevated text-[10px] font-mono text-slate-300 border border-stroke";
+  }
 
   const bellDot = document.getElementById("header-bell-dot");
   if (bellDot) {
@@ -2628,45 +2711,53 @@ function perbaruiTampilanBeritaDanMakro() {
   }
 
   const regimeBadge = document.getElementById("news-regime-badge");
-  regimeBadge.textContent = `${newsState.regime || "NORMAL"} • RISK ${score}/10`;
-  regimeBadge.className = newsState.shock_halt
-    ? "px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-500/40"
-    : "px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39]";
+  if (regimeBadge) {
+    regimeBadge.textContent = `${newsState.regime || "NORMAL"} • RISK ${score}/10`;
+    regimeBadge.className = newsState.shock_halt
+      ? "px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-500/40"
+      : "px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-[#0D2B20] text-[#00D67E] border border-[#1B4B39]";
+  }
 
-  document.getElementById("news-headline-utama").textContent = newsState.headline_utama || "-";
-  document.getElementById("news-ringkasan-makro").textContent = newsState.ringkasan_makro || "-";
+  setElText("news-headline-utama", newsState.headline_utama || "-");
+  setElText("news-ringkasan-makro", newsState.ringkasan_makro || "-");
+  setElText("sidebar-macro-headline", newsState.headline_utama || "-");
 
-  document.getElementById("sidebar-macro-headline").textContent = newsState.headline_utama || "-";
   const sideBadge = document.getElementById("sidebar-risk-badge");
-  sideBadge.textContent = `RISK ${score}/10`;
-  sideBadge.className = score >= 8
-    ? "text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/40"
-    : "text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-elevated text-[#00D67E] border border-stroke";
+  if (sideBadge) {
+    sideBadge.textContent = `RISK ${score}/10`;
+    sideBadge.className = score >= 8
+      ? "text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/40"
+      : "text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-elevated text-[#00D67E] border border-stroke";
+  }
 
   const banner = document.getElementById("macro-guard-banner");
-  if (newsState.shock_halt || appState.shock_halt) {
-    banner.classList.remove("hidden");
-    banner.className = "bg-rose-950/35 border border-rose-500/50 rounded-2xl p-4 sm:p-5 space-y-1.5 animate-card";
-    banner.innerHTML = `
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-mono font-extrabold text-rose-400 uppercase tracking-wider">⚠ MACRO RISK GUARD — SINYAL DITAHAN</span>
-        <span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300">RISK ${score}/10</span>
-      </div>
-      <p class="text-sm font-bold text-white">${newsState.headline_utama || appState.shock_headline}</p>
-      <p class="text-xs text-slate-300 leading-relaxed">${newsState.ringkasan_makro || appState.shock_reason}</p>
-    `;
-  } else if (newsState.regime === "BULLISH_CATALYST") {
-    banner.classList.remove("hidden");
-    banner.className = "bg-surface border border-[#1B4B39] rounded-2xl p-4 space-y-1 animate-card";
-    banner.innerHTML = `
-      <span class="text-[11px] font-mono font-bold text-[#00D67E] uppercase">KATALIS MAKRO POSITIF</span>
-      <p class="text-xs font-semibold text-white">${newsState.headline_utama}</p>
-    `;
-  } else {
-    banner.classList.add("hidden");
+  if (banner) {
+    if (newsState.shock_halt || appState.shock_halt) {
+      banner.classList.remove("hidden");
+      banner.className = "bg-rose-950/35 border border-rose-500/50 rounded-2xl p-4 sm:p-5 space-y-1.5 animate-card";
+      banner.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-mono font-extrabold text-rose-400 uppercase tracking-wider">⚠ MACRO RISK GUARD — SINYAL DITAHAN</span>
+          <span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300">RISK ${score}/10</span>
+        </div>
+        <p class="text-sm font-bold text-white">${newsState.headline_utama || appState.shock_headline}</p>
+        <p class="text-xs text-slate-300 leading-relaxed">${newsState.ringkasan_makro || appState.shock_reason}</p>
+      `;
+    } else if (newsState.regime === "BULLISH_CATALYST") {
+      banner.classList.remove("hidden");
+      banner.className = "bg-surface border border-[#1B4B39] rounded-2xl p-4 space-y-1 animate-card";
+      banner.innerHTML = `
+        <span class="text-[11px] font-mono font-bold text-[#00D67E] uppercase">KATALIS MAKRO POSITIF</span>
+        <p class="text-xs font-semibold text-white">${newsState.headline_utama}</p>
+      `;
+    } else {
+      banner.classList.add("hidden");
+    }
   }
 
   const newsContainer = document.getElementById("container-berita");
+  if (!newsContainer) return;
+
   const beritaList = newsState.berita_valid || [];
   if (beritaList.length === 0) {
     newsContainer.innerHTML = `<div class="md:col-span-2 bg-surface border border-stroke rounded-2xl p-8 text-center text-xs text-slate-400">Belum ada berita valid yang dikurasi hari ini.</div>`;
@@ -2734,18 +2825,20 @@ function perbaruiTampilanSinyal() {
     : 0;
 
   const statValid = document.getElementById("stat-valid");
-  if (isHalted) {
-    statValid.textContent = "HALT";
-    statValid.className = "text-lg sm:text-2xl font-mono font-bold text-rose-400";
-    document.getElementById("stat-valid-sub").textContent = "Risk Guard";
-  } else {
-    statValid.textContent = validCount;
-    statValid.className = "text-lg sm:text-2xl font-mono font-bold text-[#00D67E]";
-    document.getElementById("stat-valid-sub").textContent = "Siap 09:00";
+  if (statValid) {
+    if (isHalted) {
+      statValid.textContent = "HALT";
+      statValid.className = "text-lg sm:text-2xl font-mono font-bold text-rose-400";
+      setElText("stat-valid-sub", "Risk Guard");
+    } else {
+      statValid.textContent = validCount;
+      statValid.className = "text-lg sm:text-2xl font-mono font-bold text-[#00D67E]";
+      setElText("stat-valid-sub", "Siap 09:00");
+    }
   }
 
-  document.getElementById("stat-dom").textContent = `${avgDom}%`;
-  document.getElementById("label-eod").textContent = appState.tanggal_bursa || "-";
+  setElText("stat-dom", `${avgDom}%`);
+  setElText("label-eod", appState.tanggal_bursa || "-");
 
   renderKartu();
   renderFunnel();
@@ -2932,8 +3025,7 @@ function renderScalping(silentUpdate = false) {
   const filterVal = document.getElementById("filter-scalp-status")?.value || "ALL";
   const list = listByPrice.filter(s => filterVal === "ALL" || s.status_scalp === filterVal);
 
-  const countEl = document.getElementById("count-reguler-scalp");
-  if (countEl) countEl.textContent = `${list.length} emiten`;
+  setElText("count-reguler-scalp", `${list.length} emiten`);
 
   if (list.length === 0) {
     container.innerHTML = `
@@ -3170,7 +3262,7 @@ function normalizeHistoryItems() {
   if (Array.isArray(appState.daftar_sinyal) && appState.daftar_sinyal.length > 0) {
     const jamBpjs = formatWaktuWIB(appState.updated_at);
     appState.daftar_sinyal.forEach(s => {
-      const merged = getMergedLiveSignal(s);
+      const merged = getMergedLiveSignal(s, "BPJS");
       const liveHit = merged.status_live_tpsl === "HIT TP" ? "KENA TP" : merged.status_live_tpsl === "HIT SL" ? "KENA SL" : "";
       pushNormalized(
         {
@@ -3197,12 +3289,10 @@ function renderHistory() {
   const tpCount = allItems.filter(x => x.status_kategori === "TP").length;
   const slCount = allItems.filter(x => x.status_kategori === "SL").length;
 
-  const badgeHist = document.getElementById("badge-history");
-  if (badgeHist) badgeHist.textContent = totalCount;
-
-  document.getElementById("hist-total").textContent = totalCount;
-  document.getElementById("hist-tp").textContent = tpCount;
-  document.getElementById("hist-sl").textContent = slCount;
+  setElText("badge-history", String(totalCount));
+  setElText("hist-total", String(totalCount));
+  setElText("hist-tp", String(tpCount));
+  setElText("hist-sl", String(slCount));
 
   const query = (document.getElementById("search-history")?.value || "").trim().toUpperCase();
   const statusFilter = document.getElementById("filter-history-status")?.value || "ALL";
@@ -3324,11 +3414,11 @@ function gantiMenu(tab) {
 
 function bukaModalSettings() {
   if (!isAdminUser) return;
-  document.getElementById("modal-settings").classList.remove("hidden");
+  document.getElementById("modal-settings")?.classList.remove("hidden");
 }
 
 function tutupModalSettings() {
-  document.getElementById("modal-settings").classList.add("hidden");
+  document.getElementById("modal-settings")?.classList.add("hidden");
 }
 
 function toggleDetailEmiten(ticker) {
@@ -3343,7 +3433,7 @@ function toggleDetailEmiten(ticker) {
 function salinPlanEmiten(ticker) {
   const rawItem = (appState.daftar_sinyal || []).find(s => s.ticker === ticker);
   if (!rawItem) return;
-  const item = getMergedLiveSignal(rawItem);
+  const item = getMergedLiveSignal(rawItem, "BPJS");
   const tanggalCall = item.tanggal_call || appState.tanggal_bursa || "-";
   const jamCall = formatWaktuWIB(appState.updated_at);
   const ev = evaluasiKelayakanBPJS(item);
@@ -3377,7 +3467,7 @@ function salinSemuaValid() {
   }
   const validList = (appState.daftar_sinyal || [])
     .filter(s => s.sinyal === "VALID BPJS" || s.sinyal === "WATCHLIST")
-    .map(getMergedLiveSignal);
+    .map(s => getMergedLiveSignal(s, "BPJS"));
   if (validList.length === 0) {
     showToast("Belum ada sinyal Valid atau Watchlist untuk disalin.", "err");
     return;
@@ -3417,7 +3507,7 @@ function renderRekomendasiBPJS(listByPrice, animClass = "") {
   }
 
   const candidates = listByPrice
-    .map(item => ({ item: getMergedLiveSignal(item), eval: evaluasiKelayakanBPJS(item) }))
+    .map(item => ({ item: getMergedLiveSignal(item, "BPJS"), eval: evaluasiKelayakanBPJS(item) }))
     .filter(x => x.eval.layak)
     .sort((a, b) => b.eval.skor - a.eval.skor || (b.item.dominasi_top3 || 0) - (a.item.dominasi_top3 || 0))
     .slice(0, 2);
@@ -3532,6 +3622,8 @@ function renderRekomendasiBPJS(listByPrice, animClass = "") {
 
 function renderKartu(silentUpdate = false) {
   const container = document.getElementById("container-sinyal");
+  if (!container) return;
+
   const isHalted = Boolean(appState.shock_halt || newsState.shock_halt);
   const animClass = !silentUpdate && !renderedOnceFlags.bpjs ? " animate-card" : "";
 
@@ -3543,8 +3635,7 @@ function renderKartu(silentUpdate = false) {
   renderRekomendasiBPJS(listByPrice, animClass);
 
   if (isHalted) {
-    const countEl = document.getElementById("count-reguler-bpjs");
-    if (countEl) countEl.textContent = "0 emiten (HALT)";
+    setElText("count-reguler-bpjs", "0 emiten (HALT)");
     container.innerHTML = `
       <div class="bg-surface border border-rose-500/40 rounded-2xl p-8 text-center space-y-3">
         <span class="inline-block px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs font-mono font-bold">
@@ -3563,13 +3654,12 @@ function renderKartu(silentUpdate = false) {
     return;
   }
 
-  const filterStatus = document.getElementById("filter-status").value;
+  const filterStatus = document.getElementById("filter-status")?.value || "ALL";
   const list = listByPrice.filter(item =>
     filterStatus === "ALL" || item.sinyal === filterStatus
   );
 
-  const countEl = document.getElementById("count-reguler-bpjs");
-  if (countEl) countEl.textContent = `${list.length} emiten`;
+  setElText("count-reguler-bpjs", `${list.length} emiten`);
 
   if (list.length === 0) {
     container.innerHTML = `
@@ -3588,7 +3678,7 @@ function renderKartu(silentUpdate = false) {
   const jamUpdateWIB = formatWaktuWIB(appState.updated_at);
 
   container.innerHTML = list.map((rawItem, idx) => {
-    const item = getMergedLiveSignal(rawItem);
+    const item = getMergedLiveSignal(rawItem, "BPJS");
     const isValid = item.sinyal === "VALID BPJS";
     const isWatch = item.sinyal === "WATCHLIST";
     const isAvoid = item.sinyal === "AVOID";
@@ -3780,10 +3870,11 @@ function renderKartu(silentUpdate = false) {
 }
 
 function renderFunnel() {
-  document.getElementById("ai-funnel-reason").textContent = appState.alasan_seleksi_ai || "Belum ada ringkasan seleksi.";
+  setElText("ai-funnel-reason", appState.alasan_seleksi_ai || "Belum ada ringkasan seleksi.");
   const tbody = document.getElementById("tabel-funnel");
-  const list = appState.funnel_tahap1 || [];
+  if (!tbody) return;
 
+  const list = appState.funnel_tahap1 || [];
   if (list.length === 0) {
     tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-500">Belum ada data penyaringan pasar.</td></tr>`;
     return;
